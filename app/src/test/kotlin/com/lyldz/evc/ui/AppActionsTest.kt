@@ -146,4 +146,15 @@ class AppActionsTest {
         assertNull(plateIndexAt(160f, 100f, 20f, 2f, 2))
         assertNull(plateIndexAt(110f, 100f, 0f, 2f, 0))
     }
+
+    @Test
+    fun `elle girilen set Epley ile kaydedilir ve duzenlenir`() {
+        // Ayar RTS olsa da geçmiş girişi Epley kullanır.
+        val added = data.saveSet(Lift.BENCH, id = 7, date = 3, weight = 100.0, reps = 5, rpe = 10.0, unit = WeightUnit.KG)
+        assertEquals(100 * (1 + 5.0 / 30), added.history.of(Lift.BENCH).single().oneRepMax, 0.001)
+        assertEquals(3L, added.history.of(Lift.BENCH).single().date)
+        val edited = added.saveSet(Lift.OHP, id = 7, date = 3, weight = 60.0, reps = 3, rpe = 10.0, unit = WeightUnit.KG)
+        assertTrue(edited.history.of(Lift.BENCH).isEmpty())
+        assertEquals(66.0, edited.history.of(Lift.OHP).single().oneRepMax, 0.001)
+    }
 }

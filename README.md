@@ -14,7 +14,8 @@
 Ağır antrenman setleri arasında iki temel hesabı sıfır gecikmeyle ve tek elle çözmek için tasarlandı:
 
 - **1RM & RPE Hesaplayıcı (e1RM):** Ağırlık, tekrar sayısı ve RPE/RIR değerine göre Epley (varsayılan), RTS matrisi, Brzycki veya Lombardi formülleriyle tahmini 1RM hesaplar. Yüzdelik tablosu, hedef set (back-off) hesabı ve ayarlanabilir adımla (kg: 0,5–2,5; varsayılan 1) bara kurulabilen ağırlığa aşağı yuvarlama sunar.
-- **Hızlı Kayıt:** Squat, Bench, Deadlift ve OHP için hareket başına son 10 tarihli kayıt; son kaydı tek dokunuşla geri çağırır.
+- **Geçmiş:** Squat, Bench, Deadlift ve OHP setlerinin arşivi; tek dokunuşla kaydetme, elle ekleme, düzenleme, silme.
+- **İstatistik:** e1RM zaman grafiği, kişisel rekorlar ve haftalık toplam hacim.
 - **Barbell Plaka Hesaplayıcı:** Hedef ağırlık için bar ve klips ağırlığını düşerek tek tarafa takılacak plakaları IPF/IWF renk kodlu görsel bar üzerinde gösterir. Çizimdeki plakaya dokunarak çıkarma, tersine hesaplama (plakadan ağırlığa) ve ısınma geçişleri (warm-up ramp) destekler.
 - **Salonum:** Birden çok adlandırılmış kurulum; bar, klips ve çift sayısıyla plaka envanteri, özel bar ve plaka.
 - **Tek Tıkla Köprü:** 1RM tablosundaki herhangi bir yüzdelik veya hedef set ağırlığına dokunulduğunda ağırlığı doğrudan Plaka Hesaplayıcıya aktarır.

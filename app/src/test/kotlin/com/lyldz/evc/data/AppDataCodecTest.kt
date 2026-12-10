@@ -21,7 +21,7 @@ class AppDataCodecTest {
         val data = AppData(
             gym = gym.update(gym.active.addBar(33.0).addPlate(55.0).setPairs(45.0, 7).withClip(5.0)),
             history = History()
-                .add(Lift.SQUAT, LiftRecord(10, 140.0, 3, 8.5, WeightUnit.KG, 160.4))
+                .add(Lift.SQUAT, LiftRecord(10, 140.0, 3, 8.5, WeightUnit.KG, 160.4, date = 5))
                 .add(Lift.OHP, LiftRecord(11, 135.0, 5, 9.0, WeightUnit.LB, 160.0)),
             formula = Formula.LOMBARDI,
             effortMode = EffortMode.RIR,
