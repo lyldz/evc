@@ -1,6 +1,8 @@
 package com.lyldz.evc.ui.screens
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -236,7 +238,10 @@ private fun ReversePage(data: AppData, update: (AppData.() -> AppData) -> Unit) 
                     val color = plateColor(plate.weight, data.unit)
                     PressSurface(
                         onClick = { update { enterReverse().addReversePlate(plate.weight) } },
-                        modifier = Modifier.height(52.dp),
+                        // Beyaz plaka açık temada kartta kaybolmasın.
+                        modifier = Modifier
+                            .height(52.dp)
+                            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(12.dp)),
                         enabled = loaded < plate.pairs,
                         color = color.toColor(),
                         contentColor = color.onColor(),

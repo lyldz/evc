@@ -18,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -92,12 +95,18 @@ fun OneRepMaxScreen(
     onSaved: (Lift, Long) -> Unit,
 ) {
     val view = remember(data) { oneRepMaxView(data) }
-    TabbedPages(PAGES) { page ->
+    val pager = rememberPagerState { PAGES.size }
+    val scope = rememberCoroutineScope()
+    TabbedPages(PAGES, state = pager) { page ->
         when (page) {
             0 -> EstimatePage(data, view, update, onSendToPlate, onSaved)
             1 -> TargetPage(data, view, update, onSendToPlate)
             2 -> TablePage(data, view, update, onSendToPlate)
-            else -> RecordsPage(data, update, onSendToPlate, onDeleteRecord)
+            else -> RecordsPage(data, update, onSendToPlate, onDeleteRecord) { record ->
+                // Getirilen set 1RM sekmesinde görünür.
+                update { recall(record) }
+                scope.launch { pager.animateScrollToPage(0) }
+            }
         }
     }
 }
@@ -271,6 +280,7 @@ private fun RecordsPage(
     update: (AppData.() -> AppData) -> Unit,
     onSendToPlate: (Double) -> Unit,
     onDeleteRecord: (Lift, LiftRecord) -> Unit,
+    onRecall: (LiftRecord) -> Unit,
 ) {
     val records = data.history.of(data.lift).take(RECENT)
     val dates = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale.forLanguageTag("tr-TR")) }
@@ -285,7 +295,7 @@ private fun RecordsPage(
                 LiftSegments(data.lift) { lift -> lift?.let { update { copy(lift = it) } } }
                 PressButton(
                     "Sonuncuyu getir",
-                    onClick = { records.firstOrNull()?.let { update { recall(it) } } },
+                    onClick = { records.firstOrNull()?.let(onRecall) },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = records.isNotEmpty(),
                 )
@@ -297,7 +307,7 @@ private fun RecordsPage(
         items(records, key = { "${data.lift}-${it.id}" }) { record ->
             SectionCard(Modifier.animateItem(fadeInSpec = Motion.medium(), placementSpec = Motion.spring())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TapRow(onClick = { update { recall(record) } }, modifier = Modifier.weight(1f)) {
+                    TapRow(onClick = { onRecall(record) }, modifier = Modifier.weight(1f)) {
                         Column {
                             Text(
                                 "${formatWeight(record.weight)} ${record.unit.label} × ${record.reps} @ " +

@@ -161,6 +161,9 @@ try:
     tap(r"^Kaydı sil$")
     tap(r"^Geri al$", scroll=False)
     see(r"^100 kg × 5 @ RPE 8$")
+    top()
+    tap(r"^Sonuncuyu getir$")
+    see(r"^Tahmini 1RM$", scroll=False)  # 1RM sekmesine döner
 
     tap(r"^Geçmiş$", scroll=False)
     see(r"^Squat · e1RM 123 kg", scroll=False)
