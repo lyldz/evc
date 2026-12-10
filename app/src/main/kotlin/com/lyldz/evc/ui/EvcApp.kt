@@ -50,6 +50,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lyldz.evc.BuildConfig
 import com.lyldz.evc.R
 import com.lyldz.evc.data.AppData
+import com.lyldz.evc.domain.Lift
+import com.lyldz.evc.domain.LiftRecord
 import com.lyldz.evc.domain.Update
 import com.lyldz.evc.domain.WeightUnit
 import com.lyldz.evc.domain.label
@@ -58,9 +60,11 @@ import com.lyldz.evc.ui.components.PressButton
 import com.lyldz.evc.ui.components.SlidingSegments
 import com.lyldz.evc.ui.components.TextSegments
 import com.lyldz.evc.ui.screens.GymScreen
+import com.lyldz.evc.ui.screens.HistoryScreen
 import com.lyldz.evc.ui.screens.OneRepMaxScreen
 import com.lyldz.evc.ui.screens.PlateScreen
 import com.lyldz.evc.ui.screens.SettingsScreen
+import com.lyldz.evc.ui.screens.StatsScreen
 import com.lyldz.evc.ui.theme.Motion
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -70,6 +74,8 @@ private enum class Screen { HOME, SETTINGS, GYM }
 private enum class Tab(val title: String, val icon: Int) {
     ONE_REP_MAX("1RM & RPE", R.drawable.ic_calculator),
     PLATES("Plaka", R.drawable.ic_barbell),
+    HISTORY("Geçmiş", R.drawable.ic_history),
+    STATS("İstatistik", R.drawable.ic_stats),
 }
 
 private const val UNDO_MS = 5_000L
@@ -107,6 +113,11 @@ fun EvcApp(viewModel: MainViewModel) {
             }
             if (result == SnackbarResult.ActionPerformed) update(undo)
         }
+    }
+
+    fun deleteRecord(lift: Lift, record: LiftRecord) {
+        update { copy(history = history.remove(lift, record.id)) }
+        offerUndo("Kayıt silindi") { copy(history = history.add(lift, record)) }
     }
 
     UpdateNotification(data) { version -> update { copy(notifiedVersion = version) } }
@@ -175,8 +186,8 @@ fun EvcApp(viewModel: MainViewModel) {
             AnimatedContent(
                 targetState = screen to tab,
                 transitionSpec = {
-                    val forward = targetState.first.ordinal * 2 + targetState.second.ordinal >
-                        initialState.first.ordinal * 2 + initialState.second.ordinal
+                    fun order(state: Pair<Screen, Tab>) = state.first.ordinal * Tab.entries.size + state.second.ordinal
+                    val forward = order(targetState) > order(initialState)
                     val direction = if (forward) 1 else -1
                     (fadeIn(Motion.medium()) + slideInHorizontally(Motion.medium()) { direction * it / 8 }) togetherWith
                         (fadeOut(Motion.small()) + slideOutHorizontally(Motion.medium()) { -direction * it / 8 })
@@ -194,12 +205,14 @@ fun EvcApp(viewModel: MainViewModel) {
                                 update { sendToPlate(it) }
                                 tab = Tab.PLATES
                             },
-                            onDeleteRecord = { lift, record ->
-                                update { copy(history = history.remove(lift, record.id)) }
-                                offerUndo("Kayıt silindi") { copy(history = history.add(lift, record)) }
+                            onDeleteRecord = ::deleteRecord,
+                            onSaved = { lift, id ->
+                                offerUndo("${lift.title} geçmişe kaydedildi") { copy(history = history.remove(lift, id)) }
                             },
                         )
                         Tab.PLATES -> PlateScreen(data, update) { open(Screen.GYM) }
+                        Tab.HISTORY -> HistoryScreen(data, update, ::deleteRecord)
+                        Tab.STATS -> StatsScreen(data)
                     }
                     Screen.SETTINGS -> SettingsScreen(data, checkStatus, update, viewModel::checkForUpdate) { open(Screen.GYM) }
                     Screen.GYM -> GymScreen(data, update, ::offerUndo)

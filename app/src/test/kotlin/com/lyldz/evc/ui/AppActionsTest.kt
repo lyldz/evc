@@ -139,11 +139,25 @@ class AppActionsTest {
 
     @Test
     fun `dokunulan konum plakaya cevrilir`() {
-        // başlangıç 100, aralık 2, genişlik 20: plakalar 102..122, 124..144
-        assertEquals(0, plateIndexAt(110f, 100f, 20f, 2f, 2))
-        assertEquals(1, plateIndexAt(130f, 100f, 20f, 2f, 2))
-        assertNull(plateIndexAt(90f, 100f, 20f, 2f, 2))
-        assertNull(plateIndexAt(160f, 100f, 20f, 2f, 2))
-        assertNull(plateIndexAt(110f, 100f, 0f, 2f, 0))
+        // başlangıç 0, aralık 2: kalın plaka 2..36 (merkez 19), ince 38..47 (merkez 42,5)
+        val widths = listOf(34f, 9f)
+        fun at(x: Float) = plateIndexAt(x, 0f, widths, 2f, 24f)
+        assertEquals(0, at(10f))
+        assertEquals(1, at(32f)) // ince plaka komşusundan pay alır
+        assertEquals(1, at(52f)) // ve boş mile doğru uzar
+        assertNull(at(60f))
+        assertNull(at(-1f))
+        assertNull(plateIndexAt(10f, 0f, emptyList(), 2f, 24f))
+    }
+
+    @Test
+    fun `elle girilen set Epley ile kaydedilir ve duzenlenir`() {
+        // Ayar RTS olsa da geçmiş girişi Epley kullanır.
+        val added = data.saveSet(Lift.BENCH, id = 7, date = 3, weight = 100.0, reps = 5, rpe = 10.0, unit = WeightUnit.KG)
+        assertEquals(100 * (1 + 5.0 / 30), added.history.of(Lift.BENCH).single().oneRepMax, 0.001)
+        assertEquals(3L, added.history.of(Lift.BENCH).single().date)
+        val edited = added.saveSet(Lift.OHP, id = 7, date = 3, weight = 60.0, reps = 3, rpe = 10.0, unit = WeightUnit.KG)
+        assertTrue(edited.history.of(Lift.BENCH).isEmpty())
+        assertEquals(66.0, edited.history.of(Lift.OHP).single().oneRepMax, 0.001)
     }
 }

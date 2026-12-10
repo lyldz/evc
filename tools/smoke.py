@@ -90,8 +90,13 @@ def shot(name):
 
 def type_into(label, value):
     tap(label, scroll=False)
-    adb("shell", "input", "keyevent", "123", *["67"] * 8)  # sona git, sil
-    adb("shell", "input", "text", value)
+    # Tek tek gönderilir: toplu tuşlar yavaş emülatörde aynı eski metne uygulanıyor.
+    for key in ["123", *["67"] * 8]:  # sona git, sil
+        adb("shell", "input", "keyevent", key)
+        time.sleep(0.3)
+    for char in value:
+        adb("shell", "input", "text", char)
+        time.sleep(0.3)
     time.sleep(1.5)
 
 
@@ -115,12 +120,29 @@ try:
     tap(r"^Tekrar azalt$")
     see(r"^%90$")
     shot("02-yuzde-tablosu")
-    tap(r"^Kaydet$")
+    tap(r"^Geçmişe kaydet$")
     see(r"^100 kg × 5 @ RPE 8$")
     shot("03-hizli-kayit")
     tap(r"^Kaydı sil$")
     tap(r"^Geri al$", scroll=False)
     see(r"^100 kg × 5 @ RPE 8$")
+
+    tap(r"^Geçmiş$", scroll=False)
+    see(r"^Squat · e1RM 123 kg", scroll=False)
+    tap(r"^\+ Set ekle$", scroll=False)
+    see(r"^Yeni set$", scroll=False)
+    shot("03b-set-ekle")
+    tap(r"^Tamam$", scroll=False)
+    tap(r"^Kaydı düzenle$", scroll=False)
+    see(r"^Seti düzenle$", scroll=False)
+    tap(r"^Tamam$", scroll=False)
+    shot("03c-gecmis")
+    tap(r"^İstatistik$", scroll=False)
+    see(r"^Kişisel rekorlar$", scroll=False)
+    shot("03d-istatistik")
+    see(r"^Haftalık toplam hacim \(kg\)$")
+    shot("03e-hacim")
+    tap(r"^1RM & RPE$", scroll=False)
 
     tap(r"^%90$")  # 123,33 × 0,9 = 111 kg Plaka sekmesine
     see(r"^Toplam: 111 kg$")

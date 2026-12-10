@@ -2,7 +2,7 @@ package com.lyldz.evc.domain
 
 enum class Lift(val title: String) { SQUAT("Squat"), BENCH("Bench"), DEADLIFT("Deadlift"), OHP("OHP") }
 
-/** Hızlı kayıt. [id] kaydın alındığı an (epoch ms); hem kimlik hem tarih. */
+/** Kaydedilen set. [id] kaydın oluşturulduğu an; [date] setin yapıldığı an (epoch ms). */
 data class LiftRecord(
     val id: Long,
     val weight: Double,
@@ -10,20 +10,24 @@ data class LiftRecord(
     val rpe: Double,
     val unit: WeightUnit,
     val oneRepMax: Double,
+    val date: Long = id,
 )
 
-private const val HISTORY_LIMIT = 10
+private val NEWEST_FIRST = compareByDescending<LiftRecord> { it.date }.thenByDescending { it.id }
 
-/** Hareket başına son [HISTORY_LIMIT] kayıt, en yeni başta. */
+/** Tüm kayıt arşivi, hareket başına en yeni başta. */
 data class History(val records: Map<Lift, List<LiftRecord>> = emptyMap()) {
     fun of(lift: Lift): List<LiftRecord> = records[lift].orEmpty()
 
-    /** Silinen bir kaydı geri almak için de kullanılır; sıra tarihe göre korunur. */
+    /** Tüm hareketler birlikte, en yeni başta. */
+    fun entries(): List<Pair<Lift, LiftRecord>> =
+        records.flatMap { (lift, list) -> list.map { lift to it } }
+            .sortedWith { a, b -> NEWEST_FIRST.compare(a.second, b.second) }
+
+    /** Ekler; aynı kimlik varsa (düzenleme, geri alma) hareketi değişse de yerine geçer. */
     fun add(lift: Lift, record: LiftRecord): History {
-        val updated = (of(lift).filterNot { it.id == record.id } + record)
-            .sortedByDescending { it.id }
-            .take(HISTORY_LIMIT)
-        return History(records + (lift to updated))
+        val others = records.mapValues { (_, list) -> list.filterNot { it.id == record.id } }
+        return History(others + (lift to (others[lift].orEmpty() + record).sortedWith(NEWEST_FIRST)))
     }
 
     fun remove(lift: Lift, id: Long): History = History(records + (lift to of(lift).filterNot { it.id == id }))

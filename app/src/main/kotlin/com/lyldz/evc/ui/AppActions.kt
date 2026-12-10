@@ -2,6 +2,7 @@ package com.lyldz.evc.ui
 
 import com.lyldz.evc.data.AppData
 import com.lyldz.evc.domain.Formula
+import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.LiftRecord
 import com.lyldz.evc.domain.MAX_WEIGHT
 import com.lyldz.evc.domain.PercentRow
@@ -95,6 +96,20 @@ fun AppData.saveRecord(now: Long): AppData {
     val weight = parsedWeight() ?: return this
     val record = LiftRecord(now, weight, reps, rpe, unit, estimateOneRepMax(weight, reps, rpe, formula))
     return copy(history = history.add(lift, record))
+}
+
+/** Geçmiş ekranından ekleme ve düzenleme; e1RM her zaman Epley. */
+fun AppData.saveSet(
+    lift: Lift,
+    id: Long,
+    date: Long,
+    weight: Double,
+    reps: Int,
+    rpe: Double,
+    unit: WeightUnit,
+): AppData {
+    val oneRepMax = estimateOneRepMax(weight, reps, rpe, Formula.EPLEY)
+    return copy(history = history.add(lift, LiftRecord(id, weight, reps, rpe, unit, oneRepMax, date)))
 }
 
 fun AppData.recall(record: LiftRecord): AppData =

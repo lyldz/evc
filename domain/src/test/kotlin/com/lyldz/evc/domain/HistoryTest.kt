@@ -17,9 +17,18 @@ class HistoryTest {
     }
 
     @Test
-    fun `hareket basina son 10 kayit kalir`() {
+    fun `arsivde sinir yoktur ve tarihe gore siralanir`() {
         val history = (1L..12L).fold(History()) { h, id -> h.add(Lift.DEADLIFT, record(id)) }
-        assertEquals((12L downTo 3L).toList(), history.of(Lift.DEADLIFT).map { it.id })
+            .add(Lift.SQUAT, record(13).copy(date = 0)) // geçmiş tarihli giriş
+        assertEquals(12, history.of(Lift.DEADLIFT).size)
+        assertEquals((12L downTo 1L).toList() + 13L, history.entries().map { it.second.id })
+    }
+
+    @Test
+    fun `duzenlenen kayit hareket degisse de tek kalir`() {
+        val history = History().add(Lift.SQUAT, record(1)).add(Lift.BENCH, record(1).copy(weight = 80.0))
+        assertTrue(history.of(Lift.SQUAT).isEmpty())
+        assertEquals(80.0, history.of(Lift.BENCH).single().weight, 0.0)
     }
 
     @Test

@@ -39,13 +39,14 @@ import com.lyldz.evc.domain.MAX_PAIRS
 import com.lyldz.evc.domain.formatWeight
 import com.lyldz.evc.domain.label
 import com.lyldz.evc.domain.plateColor
+import com.lyldz.evc.domain.plateThickness
 import com.lyldz.evc.ui.theme.EvcAnodizedDark
 import com.lyldz.evc.ui.theme.EvcBorderSteel
 import com.lyldz.evc.ui.theme.EvcMutedText
 import com.lyldz.evc.ui.theme.EvcSignalAmber
 import com.lyldz.evc.ui.theme.onColor
 import com.lyldz.evc.ui.theme.toColor
-import kotlin.math.floor
+import kotlin.math.abs
 
 private fun PlateColor.heightFraction(): Float = when (this) {
     PlateColor.RED, PlateColor.BLUE -> 1f
@@ -56,11 +57,17 @@ private fun PlateColor.heightFraction(): Float = when (this) {
     PlateColor.GREY -> 0.42f
 }
 
-/** Çizimde [x] konumuna denk gelen plakanın sırası; aralıklar komşu plakalara paylaştırılır. */
-internal fun plateIndexAt(x: Float, start: Float, plateWidth: Float, gap: Float, count: Int): Int? {
-    if (count == 0 || plateWidth <= 0f) return null
-    val index = floor((x - start - gap / 2) / (plateWidth + gap)).toInt()
-    return index.takeIf { it in 0 until count }
+/**
+ * [x] konumuna dokunulan plakanın sırası: merkezi en yakın olan. Böylece ince plaka kalın
+ * komşusundan pay alır; en dıştaki ince plaka boş mile doğru [minTouch] genişliğine uzar.
+ */
+internal fun plateIndexAt(x: Float, start: Float, widths: List<Float>, gap: Float, minTouch: Float): Int? {
+    if (widths.isEmpty()) return null
+    var left = start + gap
+    val centers = widths.map { width -> (left + width / 2).also { left += width + gap } }
+    val end = centers.last() + maxOf(widths.last(), minTouch) / 2
+    if (x < start || x > end) return null
+    return centers.indices.minBy { abs(x - centers[it]) }
 }
 
 private class BarLayout(
@@ -68,21 +75,22 @@ private class BarLayout(
     val stopper: Float,
     val gap: Float,
     val clipWidth: Float,
-    val plateWidth: Float,
+    val widths: List<Float>,
 ) {
     val start = shaft + stopper
 }
 
 /** Çizim ve dokunma aynı ölçüleri kullanır. */
-private fun Density.barLayout(width: Float, plates: Int, clipWeight: Double): BarLayout {
+private fun Density.barLayout(width: Float, plates: List<Double>, setup: Setup): BarLayout {
     val shaft = width * 0.22f
     val stopper = 10.dp.toPx()
-    val gap = 2.dp.toPx()
-    val clipWidth = if (clipWeight > 0) 14.dp.toPx() else 0f
-    // Çok plaka varsa sığacak kadar daraltılır.
+    val clipWidth = if (setup.clipWeight > 0) 14.dp.toPx() else 0f
     val available = width - shaft - stopper - clipWidth - 8.dp.toPx()
-    val plateWidth = if (plates == 0) 0f else minOf(26.dp.toPx(), available / plates - gap)
-    return BarLayout(shaft, stopper, gap, clipWidth, plateWidth)
+    val natural = plates.map { 34.dp.toPx() * plateThickness(it, setup.unit) }
+    val gap = if (plates.isEmpty()) 2.dp.toPx() else minOf(2.dp.toPx(), available / plates.size / 4)
+    // Çok plaka varsa hepsi aynı oranda daraltılır; kalınlık sırası bozulmaz.
+    val scale = if (plates.isEmpty()) 1f else minOf(1f, (available - gap * plates.size) / natural.sum())
+    return BarLayout(shaft, stopper, gap, clipWidth, natural.map { it * scale })
 }
 
 private fun List<PlateCount>.expanded(): List<Double> = flatMap { count -> List(count.count) { count.weight } }
@@ -98,13 +106,13 @@ fun BarbellCanvas(
 ) {
     val measurer = rememberTextMeasurer()
     val current by rememberUpdatedState(perSide)
-    val clipWeight by rememberUpdatedState(setup.clipWeight)
+    val currentSetup by rememberUpdatedState(setup)
     val tap by rememberUpdatedState(onPlateTap)
     val touch = Modifier.pointerInput(Unit) {
         detectTapGestures { position ->
             val plates = current.expanded()
-            val layout = barLayout(size.width.toFloat(), plates.size, clipWeight)
-            plateIndexAt(position.x, layout.start, layout.plateWidth, layout.gap, plates.size)
+            val layout = barLayout(size.width.toFloat(), plates, currentSetup)
+            plateIndexAt(position.x, layout.start, layout.widths, layout.gap, 24.dp.toPx())
                 ?.let { tap(plates[it]) }
         }
     }
@@ -115,19 +123,19 @@ fun BarbellCanvas(
         }
 
         val plates = perSide.expanded()
-        val layout = barLayout(size.width, plates.size, setup.clipWeight)
+        val layout = barLayout(size.width, plates, setup)
         val shaft = layout.shaft
         val stopper = layout.stopper
         val start = layout.start
         val gap = layout.gap
         val clipWidth = layout.clipWidth
-        val plateWidth = layout.plateWidth
         block(0f, shaft, 10.dp.toPx(), EvcMutedText, 2.dp.toPx())
         block(shaft, stopper, 34.dp.toPx(), EvcMutedText, 3.dp.toPx())
         block(start, size.width - start, 16.dp.toPx(), EvcBorderSteel, 4.dp.toPx())
 
         var x = start + gap
-        plates.forEach { weight ->
+        plates.forEachIndexed { index, weight ->
+            val plateWidth = layout.widths[index]
             val color = plateColor(weight, setup.unit)
             val height = size.height * color.heightFraction()
             val radius = CornerRadius(4.dp.toPx())
@@ -137,7 +145,7 @@ fun BarbellCanvas(
 
             val text = measurer.measure(
                 formatWeight(weight),
-                TextStyle(color = color.onColor(), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                TextStyle(color = color.onColor(), fontSize = 9.sp, fontWeight = FontWeight.Bold),
             )
             if (text.size.height <= plateWidth + 2.dp.toPx() && text.size.width <= height) {
                 val center = Offset(x + plateWidth / 2, middle)

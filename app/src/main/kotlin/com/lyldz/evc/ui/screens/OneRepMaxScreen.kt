@@ -42,6 +42,7 @@ import com.lyldz.evc.domain.rirFromRpe
 import com.lyldz.evc.domain.roundToIncrement
 import com.lyldz.evc.domain.roundingSteps
 import com.lyldz.evc.ui.components.IconAction
+import com.lyldz.evc.ui.components.LiftSegments
 import com.lyldz.evc.ui.components.Note
 import com.lyldz.evc.ui.components.PressButton
 import com.lyldz.evc.ui.components.SectionCard
@@ -97,6 +98,8 @@ private fun OutsideTableWarning() {
     )
 }
 
+private const val RECENT = 10
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OneRepMaxScreen(
@@ -105,12 +108,13 @@ fun OneRepMaxScreen(
     update: (AppData.() -> AppData) -> Unit,
     onSendToPlate: (Double) -> Unit,
     onDeleteRecord: (Lift, LiftRecord) -> Unit,
+    onSaved: (Lift, Long) -> Unit,
 ) {
     val view = remember(data) { oneRepMaxView(data) }
     val unit = data.unit.label
     val focus = LocalFocusManager.current
     val typing = WindowInsets.isImeVisible
-    val records = data.history.of(data.lift)
+    val records = data.history.of(data.lift).take(RECENT)
     val dates = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale.forLanguageTag("tr-TR")) }
 
     LazyColumn(
@@ -187,6 +191,19 @@ fun OneRepMaxScreen(
                     selected = data.formula.ordinal,
                     onSelect = { update { copy(formula = Formula.entries[it]) } },
                 )
+                LiftSegments(data.lift) { lift -> lift?.let { update { copy(lift = it) } } }
+                PressButton(
+                    "Geçmişe kaydet",
+                    onClick = {
+                        focus.clearFocus()
+                        val now = System.currentTimeMillis()
+                        update { saveRecord(now) }
+                        onSaved(data.lift, now)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = view.oneRepMax != null,
+                    primary = true,
+                )
             }
         }
 
@@ -242,30 +259,16 @@ fun OneRepMaxScreen(
 
         item(key = "save") {
             SectionCard {
-                SectionTitle("Hızlı kayıt")
-                TextSegments(
-                    options = Lift.entries.map { it.title },
-                    selected = data.lift.ordinal,
-                    onSelect = { update { copy(lift = Lift.entries[it]) } },
+                SectionTitle("Son kayıtlar · ${data.lift.title}")
+                PressButton(
+                    "Sonuncuyu getir",
+                    onClick = {
+                        focus.clearFocus()
+                        records.firstOrNull()?.let { update { recall(it) } }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = records.isNotEmpty(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PressButton(
-                        "Kaydet",
-                        onClick = { update { saveRecord(System.currentTimeMillis()) } },
-                        modifier = Modifier.weight(1f),
-                        enabled = view.oneRepMax != null,
-                        primary = true,
-                    )
-                    PressButton(
-                        "Sonuncuyu getir",
-                        onClick = {
-                            focus.clearFocus()
-                            records.firstOrNull()?.let { update { recall(it) } }
-                        },
-                        modifier = Modifier.weight(1f),
-                        enabled = records.isNotEmpty(),
-                    )
-                }
                 if (records.isEmpty()) {
                     Text("Henüz ${data.lift.title} kaydı yok.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -285,7 +288,7 @@ fun OneRepMaxScreen(
                             Text(
                                 "e1RM ${formatWeight(roundToIncrement(record.oneRepMax, data.stepFor(record.unit)), 2)} " +
                                     "${record.unit.label} · " +
-                                    dates.format(Date(record.id)),
+                                    dates.format(Date(record.date)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

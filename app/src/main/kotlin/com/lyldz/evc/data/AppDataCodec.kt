@@ -143,6 +143,7 @@ object AppDataCodec {
                     .put("rpe", it.rpe)
                     .put("unit", it.unit.name)
                     .put("e1rm", it.oneRepMax)
+                    .put("date", it.date)
             })
         }
     }
@@ -157,6 +158,7 @@ object AppDataCodec {
                     rpe = it.getDouble("rpe"),
                     unit = WeightUnit.valueOf(it.getString("unit")),
                     oneRepMax = it.getDouble("e1rm"),
+                    date = it.optLong("date", it.getLong("id")),
                 )
             }
         },
