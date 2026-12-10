@@ -105,7 +105,7 @@ fun OneRepMaxScreen(
     val unit = data.unit.label
     val focus = LocalFocusManager.current
     val records = data.history.of(data.lift)
-    val dates = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale("tr", "TR")) }
+    val dates = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale.forLanguageTag("tr-TR")) }
 
     LazyColumn(
         state = listState,

@@ -17,6 +17,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -236,7 +237,14 @@ fun PlateScreen(
     }
 
     if (inventoryOpen) {
-        ModalBottomSheet(onDismissRequest = { inventoryOpen = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { inventoryOpen = false },
+            // Uygulama hep koyu; sistem açık temadayken çubuklar beyazlamasın.
+            properties = ModalBottomSheetProperties(
+                isAppearanceLightStatusBars = false,
+                isAppearanceLightNavigationBars = false,
+            ),
+        ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
                 SectionTitle("Plaka envanteri (çift) · ${setup.name}", Modifier.padding(bottom = 8.dp))
                 setup.plates.forEach { plate ->

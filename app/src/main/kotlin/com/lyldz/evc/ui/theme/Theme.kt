@@ -60,7 +60,8 @@ private val colors = darkColorScheme(
     onBackground = EvcOffWhite,
     surface = EvcAnodizedDark,
     onSurface = EvcOffWhite,
-    surfaceVariant = EvcSurfaceSteel,
+    // Kart rengiyle aynı olmamalı: yoksa contentColorFor kart metnini soluk seçer.
+    surfaceVariant = EvcBorderSteel,
     onSurfaceVariant = EvcMutedText,
     surfaceContainerLowest = EvcAnodizedDark,
     surfaceContainerLow = EvcSurfaceSteel,

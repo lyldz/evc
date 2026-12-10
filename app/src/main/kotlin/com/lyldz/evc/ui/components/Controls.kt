@@ -117,7 +117,7 @@ fun PressSurface(
         contentColor = contentColor,
         interactionSource = interaction,
     ) {
-        Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) { content() }
+        Box(Modifier.padding(horizontal = 2.dp), contentAlignment = Alignment.Center) { content() }
     }
 }
 
@@ -139,7 +139,7 @@ fun PressButton(
     ) {
         Text(
             text,
-            modifier = Modifier.padding(horizontal = 8.dp),
+            modifier = Modifier.padding(horizontal = 2.dp),
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )

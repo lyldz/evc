@@ -74,6 +74,13 @@ def shot(name):
         file.write(adb("exec-out", "screencap", "-p", binary=True))
 
 
+def type_into(label, value):
+    tap(label, scroll=False)
+    adb("shell", "input", "keyevent", "123", *["67"] * 8)  # sona git, sil
+    adb("shell", "input", "text", value)
+    time.sleep(1.5)
+
+
 def launch():
     adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
     time.sleep(4)
@@ -126,6 +133,22 @@ try:
     shot("08-salonum")
     see(r"^Plaka ağırlığı ekle$")
     shot("09-salonum-plakalar")
+    tap(r"^Plaka ağırlığı ekle$")
+    type_into(r"^Ağırlık \(kg\)$", "0.25")
+    shot("09b-plaka-ekle")
+    tap(r"^Tamam$", scroll=False)
+    tap(r"^0,25 kg plakasını sil$")
+    tap(r"^Geri al$", scroll=False)
+    see(r"^0,25 kg$")
+    top()
+    tap(r"^\+ Yeni kurulum$", scroll=False)
+    type_into(r"^Ad$", "Ev")
+    tap(r"^Tamam$", scroll=False)
+    see(r"^Ev$", scroll=False)
+    shot("09c-yeni-kurulum")
+    tap(r"^Kurulumu sil$", scroll=False)
+    tap(r"^Geri al$", scroll=False)
+    tap(r"^Kurulumu sil$", scroll=False)
     tap(r"^Geri$", scroll=False)
 
     tap(r"^Ayarlar$", scroll=False)
@@ -148,6 +171,10 @@ try:
     tap(r"^kg$", scroll=False)
     see(r"^100 kg × 5 @ RPE 8$")
     shot("13-yeniden-acilis")
+    top()
+    type_into(r"^Ağırlık \(kg\)$", "142.5")
+    see(r"^175,4 kg$")
+    shot("14-klavye")
 finally:
     log = adb("logcat", "-d", "-v", "brief")
     with open(f"{out}/logcat.txt", "w", encoding="utf-8") as file:
