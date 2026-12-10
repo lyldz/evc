@@ -55,7 +55,7 @@ class AppDataCodecTest {
         val json = """{"formula":"YOK","reps":99,"rpe":3.3,"effortMode":"RIR","gym":{"setups":[]},"history":7}"""
         val data = AppDataCodec.decode(json)
         assertEquals(EffortMode.RIR, data.effortMode)
-        assertEquals(Formula.RTS, data.formula)
+        assertEquals(Formula.EPLEY, data.formula)
         assertEquals(15, data.reps)
         assertEquals(8.0, data.rpe, 0.0)
         assertEquals(Gym.default(), data.gym)
