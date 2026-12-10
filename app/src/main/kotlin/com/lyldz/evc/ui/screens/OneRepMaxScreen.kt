@@ -4,6 +4,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,6 +97,7 @@ private fun OutsideTableWarning() {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OneRepMaxScreen(
     data: AppData,
@@ -105,6 +109,7 @@ fun OneRepMaxScreen(
     val view = remember(data) { oneRepMaxView(data) }
     val unit = data.unit.label
     val focus = LocalFocusManager.current
+    val typing = WindowInsets.isImeVisible
     val records = data.history.of(data.lift)
     val dates = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale.forLanguageTag("tr-TR")) }
 
@@ -147,15 +152,17 @@ fun OneRepMaxScreen(
                     onSelect = { update { copy(effortMode = EffortMode.entries[it]) } },
                 )
                 EffortStepper(data.rpe, data.effortMode, data.effortMode.name) { update { copy(rpe = it) } }
-                Note("RPE (zorluk, 1-10): Set ne kadar zor geldi. 10 = hiç tekrar kalmadı; 8 = 2 tekrar daha yapabilirdim.")
-                Note("RIR (yedekte kalan tekrar): Setten sonra kaç tekrar daha yapabilirdin. RIR 2 = RPE 8.")
+                // Klavye açıkken gizlenir; yoksa sonuç klavyenin altında kalıyor.
+                if (!typing) {
+                    Note("RPE (zorluk, 1-10): Set ne kadar zor geldi. 10 = hiç tekrar kalmadı; 8 = 2 tekrar daha yapabilirdim.")
+                    Note("RIR (yedekte kalan tekrar): Setten sonra kaç tekrar daha yapabilirdin. RIR 2 = RPE 8.")
+                }
             }
         }
 
         item(key = "result") {
             SectionCard {
                 SectionTitle("Tahmini 1RM")
-                Note("1RM: bir kez kaldırabileceğin en fazla ağırlık. e1RM: tahmini 1RM.")
                 val result = view.oneRepMax
                 if (result == null) {
                     Text("Ağırlık girin", style = MaterialTheme.typography.headlineMedium)
@@ -174,6 +181,7 @@ fun OneRepMaxScreen(
                     }
                 }
                 if (view.outsideTable) OutsideTableWarning()
+                Note("1RM: bir kez kaldırabileceğin en fazla ağırlık. e1RM: tahmini 1RM.")
                 TextSegments(
                     options = Formula.entries.map { it.title },
                     selected = data.formula.ordinal,
