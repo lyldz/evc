@@ -39,6 +39,7 @@ import com.lyldz.evc.domain.sideSummary
 import com.lyldz.evc.ui.addReversePlate
 import com.lyldz.evc.ui.clearReverse
 import com.lyldz.evc.ui.components.BarbellCanvas
+import com.lyldz.evc.ui.components.Note
 import com.lyldz.evc.ui.components.PlateRow
 import com.lyldz.evc.ui.components.PressButton
 import com.lyldz.evc.ui.components.PressSurface
@@ -48,6 +49,7 @@ import com.lyldz.evc.ui.components.TextSegments
 import com.lyldz.evc.ui.components.WeightField
 import com.lyldz.evc.ui.enterReverse
 import com.lyldz.evc.ui.plateView
+import com.lyldz.evc.ui.removeLoadedPlate
 import com.lyldz.evc.ui.removeReversePlate
 import com.lyldz.evc.ui.stepTarget
 import com.lyldz.evc.ui.theme.onColor
@@ -55,7 +57,11 @@ import com.lyldz.evc.ui.theme.toColor
 import com.lyldz.evc.ui.useReverseAsTarget
 import com.lyldz.evc.ui.withPlateTarget
 
-private val TARGET_STEPS = listOf(-10.0, -5.0, -2.5, 2.5, 5.0, 10.0)
+/** En küçük düğme yuvarlama adımını izler (lb'de en çok 2,5). */
+private fun targetSteps(increment: Double): List<Double> {
+    val small = minOf(increment, 2.5)
+    return listOf(-10.0, -5.0, -small, small, 5.0, 10.0)
+}
 
 /** Klips seçenekleri iki klipsin toplamıdır. */
 fun clipOptions(unit: WeightUnit): List<Double> =
@@ -122,7 +128,7 @@ fun PlateScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TARGET_STEPS.forEach { step ->
+                    targetSteps(data.increment).forEach { step ->
                         PressButton(
                             (if (step > 0) "+" else "−") + formatWeight(kotlin.math.abs(step)),
                             onClick = { focus.clearFocus(); update { stepTarget(step) } },
@@ -141,8 +147,14 @@ fun PlateScreen(
                 fontWeight = FontWeight.Bold,
             )
             val summary = sideSummary(view.perSide, data.unit)
-            BarbellCanvas(setup, view.perSide, "Bar çizimi. $summary")
+            BarbellCanvas(
+                setup,
+                view.perSide,
+                "Bar çizimi. $summary",
+                onPlateTap = { focus.clearFocus(); update { removeLoadedPlate(it) } },
+            )
             Text(summary, style = MaterialTheme.typography.titleMedium)
+            if (view.perSide.isNotEmpty()) Note("Çıkarmak için çizimdeki plakaya dokun.")
             if (view.shortfall > 0) {
                 Text("Eksik: ${formatWeight(view.shortfall)} $unit", color = MaterialTheme.colorScheme.error)
             }

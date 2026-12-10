@@ -105,7 +105,7 @@ class PlateMathTest {
 
     @Test
     fun `isinma setleri yuzde 40 60 80 ve plaka dizilimidir`() {
-        val sets = warmupSets(working = 100.0, bar = 20.0, clip = 0.0, inventory = kg, increment = 2.5)
+        val sets = warmupSets(working = 100.0, bar = 20.0, clip = 0.0, inventory = kg, step = 2.5)
         assertEquals(listOf(40, 60, 80), sets.map { it.percent })
         assertEquals(listOf(40.0, 60.0, 80.0), sets.map { it.load.total })
         assertEquals(side(10.0 to 1), sets[0].load.perSide)
@@ -113,8 +113,31 @@ class PlateMathTest {
 
     @Test
     fun `isinma agirligi yuvarlanir ve bos barin altina inmez`() {
-        val sets = warmupSets(working = 42.5, bar = 20.0, clip = 0.0, inventory = kg, increment = 2.5)
-        assertEquals(listOf(20.0, 25.0, 35.0), sets.map { it.target })
+        val sets = warmupSets(working = 42.5, bar = 20.0, clip = 0.0, inventory = kg, step = 2.5)
+        assertEquals(listOf(20.0, 25.0, 32.5), sets.map { it.target })
         assertFalse(sets[0].load.belowBar)
+    }
+
+    // Sahibin Liftosaur kurulumu; beklenen değerler Liftosaur'un verdikleri.
+    private val own = Gym.default().active.plates
+
+    @Test
+    fun `kurulabilen agirliga asagi yuvarlar`() {
+        mapOf(77.4 to 77.0, 77.5 to 77.0, 77.9 to 77.0, 78.5 to 78.0, 78.9 to 78.0, 21.9 to 21.0).forEach { (target, total) ->
+            assertEquals("$target", total, calculateLoad(target, 20.0, 0.0, own, step = 1.0).total, 0.0)
+        }
+    }
+
+    @Test
+    fun `adim toplami adimin katina indirir`() {
+        assertEquals(78.0, calculateLoad(79.0, 20.0, 0.0, own, step = 2.0).total, 0.0)
+        assertEquals(78.0, calculateLoad(79.0, 20.0, 0.0, own, step = 1.5).total, 0.0)
+        assertEquals(78.5, calculateLoad(78.9, 20.0, 0.0, own, step = 0.5).total, 0.0)
+    }
+
+    @Test
+    fun `adimin kati kurulamiyorsa en yakin alt dizilim kalir`() {
+        // 20,5 kg klipsle tam sayı toplam kurulamaz.
+        assertEquals(78.5, calculateLoad(79.0, 20.0, 0.5, own, step = 1.0).total, 0.0)
     }
 }

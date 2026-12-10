@@ -15,7 +15,7 @@ class GymTest {
         assertEquals(WeightUnit.KG, gym.unit)
         assertEquals(20.0, gym.active.barWeight, 0.0)
         assertEquals(
-            listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25, 0.5),
+            listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 2.0, 1.0, 0.5),
             gym.active.plates.map { it.weight },
         )
         val lb = gym.switchUnit(WeightUnit.LB).active

@@ -34,9 +34,10 @@ class EffortAndRoundingTest {
     }
 
     @Test
-    fun `varsayilan yuvarlama kg icin 2,5 lb icin 5 tir`() {
-        assertEquals(2.5, defaultIncrement(WeightUnit.KG), exact)
+    fun `kg adimlari yarimsar varsayilan 1, lb varsayilan 5`() {
+        assertEquals(1.0, defaultIncrement(WeightUnit.KG), exact)
         assertEquals(5.0, defaultIncrement(WeightUnit.LB), exact)
-        assertEquals(listOf(1.25, 2.5, 5.0), ROUNDING_INCREMENTS)
+        assertEquals(listOf(0.5, 1.0, 1.5, 2.0, 2.5), roundingSteps(WeightUnit.KG))
+        assertEquals(listOf(1.25, 2.5, 5.0), roundingSteps(WeightUnit.LB))
     }
 }

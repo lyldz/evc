@@ -22,7 +22,7 @@ val REPS_RANGE = 1..15
 data class AppData(
     val gym: Gym = Gym.default(),
     val history: History = History(),
-    val formula: Formula = Formula.RTS,
+    val formula: Formula = Formula.EPLEY,
     val effortMode: EffortMode = EffortMode.RPE,
     val increments: Map<WeightUnit, Double> = WeightUnit.entries.associateWith(::defaultIncrement),
     val lift: Lift = Lift.SQUAT,
@@ -40,7 +40,8 @@ data class AppData(
     val notifiedVersion: String = "",
 ) {
     val unit: WeightUnit get() = gym.unit
-    val increment: Double get() = increments[unit] ?: defaultIncrement(unit)
+    val increment: Double get() = stepFor(unit)
+    fun stepFor(unit: WeightUnit): Double = increments[unit] ?: defaultIncrement(unit)
     val weight: String get() = weights[unit].orEmpty()
     val plateTarget: String get() = plateTargets[unit].orEmpty()
 }

@@ -1,6 +1,7 @@
 package com.lyldz.evc.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -17,12 +20,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyldz.evc.R
@@ -40,6 +45,7 @@ import com.lyldz.evc.ui.theme.EvcMutedText
 import com.lyldz.evc.ui.theme.EvcSignalAmber
 import com.lyldz.evc.ui.theme.onColor
 import com.lyldz.evc.ui.theme.toColor
+import kotlin.math.floor
 
 private fun PlateColor.heightFraction(): Float = when (this) {
     PlateColor.RED, PlateColor.BLUE -> 1f
@@ -50,29 +56,75 @@ private fun PlateColor.heightFraction(): Float = when (this) {
     PlateColor.GREY -> 0.42f
 }
 
-/** Barın bir ucu: mil, dayama, ağırdan hafife plakalar ve klips. */
+/** Çizimde [x] konumuna denk gelen plakanın sırası; aralıklar komşu plakalara paylaştırılır. */
+internal fun plateIndexAt(x: Float, start: Float, plateWidth: Float, gap: Float, count: Int): Int? {
+    if (count == 0 || plateWidth <= 0f) return null
+    val index = floor((x - start - gap / 2) / (plateWidth + gap)).toInt()
+    return index.takeIf { it in 0 until count }
+}
+
+private class BarLayout(
+    val shaft: Float,
+    val stopper: Float,
+    val gap: Float,
+    val clipWidth: Float,
+    val plateWidth: Float,
+) {
+    val start = shaft + stopper
+}
+
+/** Çizim ve dokunma aynı ölçüleri kullanır. */
+private fun Density.barLayout(width: Float, plates: Int, clipWeight: Double): BarLayout {
+    val shaft = width * 0.22f
+    val stopper = 10.dp.toPx()
+    val gap = 2.dp.toPx()
+    val clipWidth = if (clipWeight > 0) 14.dp.toPx() else 0f
+    // Çok plaka varsa sığacak kadar daraltılır.
+    val available = width - shaft - stopper - clipWidth - 8.dp.toPx()
+    val plateWidth = if (plates == 0) 0f else minOf(26.dp.toPx(), available / plates - gap)
+    return BarLayout(shaft, stopper, gap, clipWidth, plateWidth)
+}
+
+private fun List<PlateCount>.expanded(): List<Double> = flatMap { count -> List(count.count) { count.weight } }
+
+/** Barın bir ucu: mil, dayama, ağırdan hafife plakalar ve klips. Plakaya dokununca [onPlateTap]. */
 @Composable
-fun BarbellCanvas(setup: Setup, perSide: List<PlateCount>, description: String, modifier: Modifier = Modifier) {
+fun BarbellCanvas(
+    setup: Setup,
+    perSide: List<PlateCount>,
+    description: String,
+    onPlateTap: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val measurer = rememberTextMeasurer()
-    Canvas(modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = description }) {
+    val current by rememberUpdatedState(perSide)
+    val clipWeight by rememberUpdatedState(setup.clipWeight)
+    val tap by rememberUpdatedState(onPlateTap)
+    val touch = Modifier.pointerInput(Unit) {
+        detectTapGestures { position ->
+            val plates = current.expanded()
+            val layout = barLayout(size.width.toFloat(), plates.size, clipWeight)
+            plateIndexAt(position.x, layout.start, layout.plateWidth, layout.gap, plates.size)
+                ?.let { tap(plates[it]) }
+        }
+    }
+    Canvas(modifier.fillMaxWidth().height(150.dp).then(touch).semantics { contentDescription = description }) {
         val middle = size.height / 2
         fun block(x: Float, width: Float, height: Float, color: androidx.compose.ui.graphics.Color, radius: Float) {
             drawRoundRect(color, Offset(x, middle - height / 2), Size(width, height), CornerRadius(radius))
         }
 
-        val shaft = size.width * 0.22f
-        val stopper = 10.dp.toPx()
+        val plates = perSide.expanded()
+        val layout = barLayout(size.width, plates.size, setup.clipWeight)
+        val shaft = layout.shaft
+        val stopper = layout.stopper
+        val start = layout.start
+        val gap = layout.gap
+        val clipWidth = layout.clipWidth
+        val plateWidth = layout.plateWidth
         block(0f, shaft, 10.dp.toPx(), EvcMutedText, 2.dp.toPx())
         block(shaft, stopper, 34.dp.toPx(), EvcMutedText, 3.dp.toPx())
-        val start = shaft + stopper
         block(start, size.width - start, 16.dp.toPx(), EvcBorderSteel, 4.dp.toPx())
-
-        val plates = perSide.flatMap { count -> List(count.count) { count.weight } }
-        val gap = 2.dp.toPx()
-        val clipWidth = if (setup.clipWeight > 0) 14.dp.toPx() else 0f
-        // Çok plaka varsa sığacak kadar daraltılır.
-        val available = size.width - start - clipWidth - 8.dp.toPx()
-        val plateWidth = if (plates.isEmpty()) 0f else minOf(26.dp.toPx(), available / plates.size - gap)
 
         var x = start + gap
         plates.forEach { weight ->

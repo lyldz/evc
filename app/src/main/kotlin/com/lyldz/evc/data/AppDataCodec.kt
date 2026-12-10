@@ -11,13 +11,18 @@ import com.lyldz.evc.domain.RPE_STEPS
 import com.lyldz.evc.domain.Setup
 import com.lyldz.evc.domain.Update
 import com.lyldz.evc.domain.WeightUnit
+import com.lyldz.evc.domain.defaultIncrement
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** [AppData] <-> JSON. Okuma hoşgörülüdür: bozuk alan yalnız kendisi varsayılana döner. */
 object AppDataCodec {
 
+    /** 2: Liftosaur uyumu (Epley, 1 kg adım, yeni kg plaka listesi). */
+    private const val SCHEMA = 2
+
     fun encode(data: AppData): String = JSONObject()
+        .put("schema", SCHEMA)
         .put("gym", encodeGym(data.gym))
         .put("history", encodeHistory(data.history))
         .put("formula", data.formula.name)
@@ -48,7 +53,7 @@ object AppDataCodec {
         fun rpe(key: String, fallback: Double) = read(fallback) { root.getDouble(key).takeIf { it in RPE_STEPS } ?: fallback }
         fun reps(key: String, fallback: Int) = read(fallback) { root.getInt(key).coerceIn(REPS_RANGE) }
 
-        return AppData(
+        val data = AppData(
             gym = read(default.gym) { decodeGym(root.getJSONObject("gym")) },
             history = read(default.history) { decodeHistory(root.getJSONObject("history")) },
             formula = read(default.formula) { Formula.valueOf(root.getString("formula")) },
@@ -76,6 +81,20 @@ object AppDataCodec {
                 root.getJSONObject("latestUpdate").let { Update(it.getString("version"), it.getString("url")) }
             },
             notifiedVersion = root.optString("notifiedVersion", default.notifiedVersion),
+        )
+        return if (root.optInt("schema", 1) < SCHEMA) upgrade(data) else data
+    }
+
+    /** Eski kayıt bir kez yeni varsayılanlara geçer; yalnız hazır kg kurulumunun plakaları değişir. */
+    private fun upgrade(data: AppData): AppData {
+        val fresh = Gym.default()
+        val standard = fresh.setups.first { it.unit == WeightUnit.KG }
+        return data.copy(
+            formula = AppData().formula,
+            increments = data.increments + (WeightUnit.KG to defaultIncrement(WeightUnit.KG)),
+            gym = data.gym.copy(
+                setups = data.gym.setups.map { if (it.id == standard.id) it.copy(plates = standard.plates) else it },
+            ),
         )
     }
 

@@ -47,8 +47,8 @@ fun targetWeight(oneRepMax: Double, reps: Int, rpe: Double, formula: Formula): D
 /** Klasik RTS tablosu 1–12 tekrar ve RPE 6–10 aralığını kapsar. */
 fun isOutsideRtsTable(reps: Int, rpe: Double): Boolean = reps > 12 || rpe < 6.0
 
-fun percentTable(oneRepMax: Double, increment: Double): List<PercentRow> =
-    (100 downTo 50 step 5).map { PercentRow(it, roundToIncrement(oneRepMax * it / 100, increment)) }
+fun percentTable(oneRepMax: Double, round: (Double) -> Double): List<PercentRow> =
+    (100 downTo 50 step 5).map { PercentRow(it, round(oneRepMax * it / 100)) }
 
 fun formulaPreview(formula: Formula): List<PreviewRow> =
     listOf(5, 10, 15).map { PreviewRow(it, rpeMultiplier(it, 10.0, formula) * 100) }
