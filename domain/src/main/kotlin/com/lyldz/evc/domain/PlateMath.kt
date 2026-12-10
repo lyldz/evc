@@ -122,3 +122,11 @@ fun warmupSets(
     val target = roundToIncrement(working * percent / 100, increment).coerceAtLeast(bar + clip)
     WarmupSet(percent, target, calculateLoad(target, bar, clip, inventory))
 }
+
+/** Envanter küçülünce tersine moddaki takılı plakaları eldeki çift sayısına indirir. */
+fun clampToInventory(perSide: List<PlateCount>, inventory: List<Plate>): List<PlateCount> =
+    perSide.mapNotNull { loaded ->
+        val available = inventory.firstOrNull { it.weight == loaded.weight }?.pairs ?: 0
+        val count = minOf(loaded.count, available)
+        if (count > 0) loaded.copy(count = count) else null
+    }

@@ -51,7 +51,7 @@ jobs:
         env:
           EVC_KEYSTORE_PASSWORD: ${{ secrets.EVC_KEYSTORE_PASSWORD }}
           EVC_KEY_ALIAS: ${{ secrets.EVC_KEY_ALIAS }}
-        run: ./gradlew :domain:test assembleRelease
+        run: ./gradlew :domain:test testDebugUnitTest assembleRelease
 
       - name: İmzayı doğrula ve APK'yı adlandır
         env:
@@ -77,6 +77,37 @@ jobs:
           name: Evc-apk
           path: dist/*.apk
           if-no-files-found: error
+
+  smoke:
+    name: Emülatör duman testi
+    # Fork PR'larında APK imzasız olduğu için kurulamaz.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: Evc-apk
+          path: dist
+      - name: KVM'i aç
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: python3 tools/smoke.py dist/Evc.apk ekranlar
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Evc-ekranlar
+          path: ekranlar/
 
   release:
     name: Yayınla

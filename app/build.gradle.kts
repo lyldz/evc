@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Tek sürüm kaynağı. Her sürümde versionName +0.01, versionCode +1.
-        versionCode = 10000
-        versionName = "100.00"
+        versionCode = 10001
+        versionName = "100.01"
     }
 
     signingConfigs {
@@ -57,6 +57,16 @@ kotlin {
 dependencies {
     implementation(project(":domain"))
     implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.animation)
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.json) // Android'deki org.json JVM testlerinde boş taslaktır.
 }

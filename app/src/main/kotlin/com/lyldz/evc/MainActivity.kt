@@ -1,41 +1,30 @@
 package com.lyldz.evc
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
+import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.lyldz.evc.ui.EvcApp
+import com.lyldz.evc.ui.MainViewModel
+import com.lyldz.evc.ui.theme.EvcTheme
 
-/** Aşama 1 iskelet ekranı; asıl arayüz Aşama 2'de gelir. */
 class MainActivity : ComponentActivity() {
+    private val viewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        splash.setKeepOnScreenCondition { viewModel.data.value == null }
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    surface = Color(0xFF121316),
-                    onSurface = Color(0xFFF4F5F7),
-                ),
-            ) {
-                Surface(Modifier.fillMaxSize()) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.title_with_version, BuildConfig.VERSION_NAME),
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                    }
-                }
-            }
+            EvcTheme { EvcApp(viewModel) }
         }
     }
 }
