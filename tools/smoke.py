@@ -90,9 +90,13 @@ def shot(name):
 
 def type_into(label, value):
     tap(label, scroll=False)
-    time.sleep(2)  # klavye açılırken gelen ilk silme tuşları yutulabiliyor
-    adb("shell", "input", "keyevent", "123", *["67"] * 8)  # sona git, sil
-    adb("shell", "input", "text", value)
+    # Tek tek gönderilir: toplu tuşlar yavaş emülatörde aynı eski metne uygulanıyor.
+    for key in ["123", *["67"] * 8]:  # sona git, sil
+        adb("shell", "input", "keyevent", key)
+        time.sleep(0.3)
+    for char in value:
+        adb("shell", "input", "text", char)
+        time.sleep(0.3)
     time.sleep(1.5)
 
 
