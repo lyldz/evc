@@ -91,13 +91,13 @@ fun HistoryScreen(
                     Icon(painterResource(lift.icon), contentDescription = null, modifier = Modifier.size(36.dp))
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(
-                            "${lift.title} · ${formatWeight(record.weight)} ${record.unit.label} × ${record.reps} @ " +
+                            "${formatWeight(record.weight)} ${record.unit.label} × ${record.reps} @ " +
                                 "RPE ${formatWeight(record.rpe)}",
                             fontWeight = FontWeight.SemiBold,
                         )
                         val e1rm = roundToIncrement(record.oneRepMax, data.stepFor(record.unit))
                         Text(
-                            "e1RM ${formatWeight(e1rm, 2)} ${record.unit.label} · ${dateText(record.date)}",
+                            "${lift.title} · e1RM ${formatWeight(e1rm, 2)} ${record.unit.label}\n${dateText(record.date)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

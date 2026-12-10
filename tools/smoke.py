@@ -90,6 +90,7 @@ def shot(name):
 
 def type_into(label, value):
     tap(label, scroll=False)
+    time.sleep(2)  # klavye açılırken gelen ilk silme tuşları yutulabiliyor
     adb("shell", "input", "keyevent", "123", *["67"] * 8)  # sona git, sil
     adb("shell", "input", "text", value)
     time.sleep(1.5)
@@ -123,7 +124,7 @@ try:
     see(r"^100 kg × 5 @ RPE 8$")
 
     tap(r"^Geçmiş$", scroll=False)
-    see(r"^Squat · 100 kg × 5 @ RPE 8$", scroll=False)
+    see(r"^Squat · e1RM 123 kg", scroll=False)
     tap(r"^\+ Set ekle$", scroll=False)
     see(r"^Yeni set$", scroll=False)
     shot("03b-set-ekle")
