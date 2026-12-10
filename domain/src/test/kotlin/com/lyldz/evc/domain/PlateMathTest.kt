@@ -132,7 +132,7 @@ class PlateMathTest {
     fun `adim toplami adimin katina indirir`() {
         assertEquals(78.0, calculateLoad(79.0, 20.0, 0.0, own, step = 2.0).total, 0.0)
         assertEquals(78.0, calculateLoad(79.0, 20.0, 0.0, own, step = 1.5).total, 0.0)
-        assertEquals(78.5, calculateLoad(78.9, 20.0, 0.0, own, step = 0.5).total, 0.0)
+        assertEquals(78.0, calculateLoad(78.9, 20.0, 0.0, own, step = 0.5).total, 0.0) // en küçük çift 1 kg
     }
 
     @Test

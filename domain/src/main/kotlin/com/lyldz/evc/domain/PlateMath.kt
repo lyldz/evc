@@ -130,7 +130,8 @@ fun warmupSets(
     inventory: List<Plate>,
     step: Double,
 ): List<WarmupSet> = listOf(40, 60, 80).map { percent ->
-    val load = calculateLoad(working * percent / 100, bar, clip, inventory, step)
+    val target = (working * percent / 100).coerceAtLeast(bar + clip)
+    val load = calculateLoad(target, bar, clip, inventory, step)
     WarmupSet(percent, load.total, load)
 }
 

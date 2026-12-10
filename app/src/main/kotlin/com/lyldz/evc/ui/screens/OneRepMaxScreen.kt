@@ -215,7 +215,7 @@ fun OneRepMaxScreen(
                     TextSegments(
                         options = roundingSteps(data.unit).map { formatWeight(it) },
                         selected = roundingSteps(data.unit).indexOf(data.increment),
-                        onSelect = { update { withIncrement(roundingSteps(unit)[it]) } },
+                        onSelect = { update { withIncrement(roundingSteps(this.unit)[it]) } },
                     )
                     Column {
                         view.table.forEach { row ->
