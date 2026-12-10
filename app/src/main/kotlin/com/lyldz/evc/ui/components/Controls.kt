@@ -260,28 +260,6 @@ fun IconAction(@DrawableRes icon: Int, description: String, onClick: () -> Unit,
 
 private val DECIMAL_INPUT = Regex("""\d{0,4}([.,]\d{0,3})?""")
 
-/**
- * Alanın bildirdiği metinler duruma gecikmeli döner; bu yankılar o sırada yazılanı ezmemeli.
- */
-internal class Echoes {
-    private val pending = ArrayDeque<String>()
-
-    fun sent(text: String) {
-        pending.addLast(text)
-    }
-
-    /** [value] kendi gönderdiğimizse true; değilse dışarıdan gelmiştir (düğme, geri çağırma). */
-    fun isEcho(value: String): Boolean {
-        val index = pending.indexOf(value)
-        if (index < 0) {
-            pending.clear()
-            return false
-        }
-        repeat(index + 1) { pending.removeFirst() }
-        return true
-    }
-}
-
 /** Ondalık ağırlık girişi; her tuşta bildirir. */
 @Composable
 fun WeightField(
@@ -292,20 +270,15 @@ fun WeightField(
 ) {
     val focus = LocalFocusManager.current
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    val echoes = remember { Echoes() }
     LaunchedEffect(value) {
-        if (!echoes.isEcho(value) && value != field.text) field = TextFieldValue(value, TextRange(value.length))
+        if (value != field.text) field = TextFieldValue(value, TextRange(value.length))
     }
     OutlinedTextField(
         value = field,
         onValueChange = {
             if (DECIMAL_INPUT.matches(it.text)) {
-                val changed = it.text != field.text
                 field = it
-                if (changed) {
-                    echoes.sent(it.text)
-                    onChange(it.text)
-                }
+                if (it.text != value) onChange(it.text)
             }
         },
         label = { Text(label) },
