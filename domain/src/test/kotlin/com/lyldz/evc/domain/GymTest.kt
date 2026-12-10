@@ -125,4 +125,12 @@ class GymTest {
         assertEquals(70.0, setup.load(70.0).total, 0.0)
         assertEquals(listOf(PlateCount(25.0, 1)), setup.load(70.0).perSide)
     }
+
+    @Test
+    fun `silinen kurulum geri alininca eski sirasina ve secime doner`() {
+        val three = gym.addSetup("ev", "Ev", WeightUnit.KG)
+        val deleted = three.delete("ev")
+        assertEquals(three, deleted.restore(three.active, 2))
+        assertEquals(three, three.restore(three.active, 0))
+    }
 }

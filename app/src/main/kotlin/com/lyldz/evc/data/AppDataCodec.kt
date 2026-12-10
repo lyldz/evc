@@ -1,0 +1,157 @@
+package com.lyldz.evc.data
+
+import com.lyldz.evc.domain.Formula
+import com.lyldz.evc.domain.Gym
+import com.lyldz.evc.domain.History
+import com.lyldz.evc.domain.Lift
+import com.lyldz.evc.domain.LiftRecord
+import com.lyldz.evc.domain.Plate
+import com.lyldz.evc.domain.PlateCount
+import com.lyldz.evc.domain.RPE_STEPS
+import com.lyldz.evc.domain.Setup
+import com.lyldz.evc.domain.Update
+import com.lyldz.evc.domain.WeightUnit
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** [AppData] <-> JSON. Okuma hoşgörülüdür: bozuk alan yalnız kendisi varsayılana döner. */
+object AppDataCodec {
+
+    fun encode(data: AppData): String = JSONObject()
+        .put("gym", encodeGym(data.gym))
+        .put("history", encodeHistory(data.history))
+        .put("formula", data.formula.name)
+        .put("effortMode", data.effortMode.name)
+        .put("increments", byUnit(data.increments) { it })
+        .put("lift", data.lift.name)
+        .put("weights", byUnit(data.weights) { it })
+        .put("reps", data.reps)
+        .put("rpe", data.rpe)
+        .put("targetReps", data.targetReps)
+        .put("targetRpe", data.targetRpe)
+        .put("plateTargets", byUnit(data.plateTargets) { it })
+        .put("reverse", data.reverse)
+        .put("reverseSides", byUnit(data.reverseSides) { side ->
+            array(side) { JSONObject().put("w", it.weight).put("n", it.count) }
+        })
+        .put("updateCheck", data.updateCheck)
+        .put("lastUpdateCheck", data.lastUpdateCheck)
+        .put("latestUpdate", data.latestUpdate?.let { JSONObject().put("version", it.version).put("url", it.url) })
+        .put("notifiedVersion", data.notifiedVersion)
+        .toString()
+
+    fun decode(json: String?): AppData {
+        val default = AppData()
+        val root = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return default
+
+        fun <T> read(fallback: T, block: () -> T): T = runCatching(block).getOrDefault(fallback)
+        fun rpe(key: String, fallback: Double) = read(fallback) { root.getDouble(key).takeIf { it in RPE_STEPS } ?: fallback }
+        fun reps(key: String, fallback: Int) = read(fallback) { root.getInt(key).coerceIn(REPS_RANGE) }
+
+        return AppData(
+            gym = read(default.gym) { decodeGym(root.getJSONObject("gym")) },
+            history = read(default.history) { decodeHistory(root.getJSONObject("history")) },
+            formula = read(default.formula) { Formula.valueOf(root.getString("formula")) },
+            effortMode = read(default.effortMode) { EffortMode.valueOf(root.getString("effortMode")) },
+            increments = default.increments + read(emptyMap()) {
+                unitMap(root.getJSONObject("increments")) { o, key -> o.getDouble(key).also { require(it > 0) } }
+            },
+            lift = read(default.lift) { Lift.valueOf(root.getString("lift")) },
+            weights = default.weights + read(emptyMap()) { unitMap(root.getJSONObject("weights"), JSONObject::getString) },
+            reps = reps("reps", default.reps),
+            rpe = rpe("rpe", default.rpe),
+            targetReps = reps("targetReps", default.targetReps),
+            targetRpe = rpe("targetRpe", default.targetRpe),
+            plateTargets = default.plateTargets +
+                read(emptyMap()) { unitMap(root.getJSONObject("plateTargets"), JSONObject::getString) },
+            reverse = root.optBoolean("reverse", default.reverse),
+            reverseSides = read(default.reverseSides) {
+                unitMap(root.getJSONObject("reverseSides")) { o, key ->
+                    o.getJSONArray(key).objects { PlateCount(it.getDouble("w"), it.getInt("n")) }
+                }
+            },
+            updateCheck = root.optBoolean("updateCheck", default.updateCheck),
+            lastUpdateCheck = root.optLong("lastUpdateCheck", default.lastUpdateCheck),
+            latestUpdate = read(null) {
+                root.getJSONObject("latestUpdate").let { Update(it.getString("version"), it.getString("url")) }
+            },
+            notifiedVersion = root.optString("notifiedVersion", default.notifiedVersion),
+        )
+    }
+
+    private fun encodeGym(gym: Gym) = JSONObject()
+        .put("unit", gym.unit.name)
+        .put("selected", byUnit(gym.selected) { it })
+        .put("setups", array(gym.setups) { setup ->
+            JSONObject()
+                .put("id", setup.id)
+                .put("name", setup.name)
+                .put("unit", setup.unit.name)
+                .put("bar", setup.barWeight)
+                .put("clip", setup.clipWeight)
+                .put("customBars", array(setup.customBars) { it })
+                .put("plates", array(setup.plates) { JSONObject().put("w", it.weight).put("pairs", it.pairs) })
+        })
+
+    private fun decodeGym(json: JSONObject): Gym {
+        val setups = json.getJSONArray("setups").objects { s ->
+            val bars = s.getJSONArray("customBars")
+            Setup(
+                id = s.getString("id"),
+                name = s.getString("name"),
+                unit = WeightUnit.valueOf(s.getString("unit")),
+                barWeight = s.getDouble("bar"),
+                plates = s.getJSONArray("plates").objects { Plate(it.getDouble("w"), it.getInt("pairs")) },
+                clipWeight = s.getDouble("clip"),
+                customBars = List(bars.length()) { bars.getDouble(it) },
+            )
+        }
+        require(WeightUnit.entries.all { unit -> setups.any { it.unit == unit } }) { "Eksik birim" }
+        return Gym(
+            setups = setups,
+            unit = WeightUnit.valueOf(json.getString("unit")),
+            selected = unitMap(json.getJSONObject("selected"), JSONObject::getString),
+        )
+    }
+
+    private fun encodeHistory(history: History) = JSONObject().also { json ->
+        history.records.forEach { (lift, records) ->
+            json.put(lift.name, array(records) {
+                JSONObject()
+                    .put("id", it.id)
+                    .put("w", it.weight)
+                    .put("reps", it.reps)
+                    .put("rpe", it.rpe)
+                    .put("unit", it.unit.name)
+                    .put("e1rm", it.oneRepMax)
+            })
+        }
+    }
+
+    private fun decodeHistory(json: JSONObject): History = History(
+        Lift.entries.filter { json.has(it.name) }.associateWith { lift ->
+            json.getJSONArray(lift.name).objects {
+                LiftRecord(
+                    id = it.getLong("id"),
+                    weight = it.getDouble("w"),
+                    reps = it.getInt("reps"),
+                    rpe = it.getDouble("rpe"),
+                    unit = WeightUnit.valueOf(it.getString("unit")),
+                    oneRepMax = it.getDouble("e1rm"),
+                )
+            }
+        },
+    )
+
+    private fun <T> array(items: List<T>, encode: (T) -> Any): JSONArray =
+        JSONArray().also { array -> items.forEach { array.put(encode(it)) } }
+
+    private fun <T> byUnit(map: Map<WeightUnit, T>, encode: (T) -> Any): JSONObject =
+        JSONObject().also { json -> map.forEach { (unit, value) -> json.put(unit.name, encode(value)) } }
+
+    private fun <T> unitMap(json: JSONObject, read: (JSONObject, String) -> T): Map<WeightUnit, T> =
+        WeightUnit.entries.filter { json.has(it.name) }.associateWith { read(json, it.name) }
+}
+
+internal fun <T> JSONArray.objects(transform: (JSONObject) -> T): List<T> =
+    List(length()) { transform(getJSONObject(it)) }

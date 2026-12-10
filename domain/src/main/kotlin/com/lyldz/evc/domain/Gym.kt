@@ -129,6 +129,13 @@ data class Gym(
         )
     }
 
+    /** Silinen kurulumu eski sırasına koyar ve seçer. */
+    fun restore(setup: Setup, index: Int): Gym {
+        if (setups.any { it.id == setup.id }) return this
+        val restored = setups.toMutableList().apply { add(index.coerceIn(0, size), setup) }
+        return copy(setups = restored).select(setup.id)
+    }
+
     fun update(setup: Setup): Gym = copy(setups = setups.map { if (it.id == setup.id) setup else it })
 
     companion object {

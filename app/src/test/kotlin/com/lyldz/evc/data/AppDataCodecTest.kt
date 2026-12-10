@@ -1,0 +1,69 @@
+package com.lyldz.evc.data
+
+import com.lyldz.evc.domain.Formula
+import com.lyldz.evc.domain.Gym
+import com.lyldz.evc.domain.History
+import com.lyldz.evc.domain.Lift
+import com.lyldz.evc.domain.LiftRecord
+import com.lyldz.evc.domain.PlateCount
+import com.lyldz.evc.domain.ReleaseAsset
+import com.lyldz.evc.domain.Update
+import com.lyldz.evc.domain.WeightUnit
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AppDataCodecTest {
+
+    @Test
+    fun `tum alanlar yazilip aynen okunur`() {
+        val gym = Gym.default().addSetup("ev", "Ev \"salonu\"", WeightUnit.LB)
+        val data = AppData(
+            gym = gym.update(gym.active.addBar(33.0).addPlate(55.0).setPairs(45.0, 7).withClip(5.0)),
+            history = History()
+                .add(Lift.SQUAT, LiftRecord(10, 140.0, 3, 8.5, WeightUnit.KG, 160.4))
+                .add(Lift.OHP, LiftRecord(11, 135.0, 5, 9.0, WeightUnit.LB, 160.0)),
+            formula = Formula.LOMBARDI,
+            effortMode = EffortMode.RIR,
+            increments = mapOf(WeightUnit.KG to 1.25, WeightUnit.LB to 2.5),
+            lift = Lift.BENCH,
+            weights = mapOf(WeightUnit.KG to "102,5", WeightUnit.LB to ""),
+            reps = 12,
+            rpe = 6.5,
+            targetReps = 2,
+            targetRpe = 9.5,
+            plateTargets = mapOf(WeightUnit.KG to "60", WeightUnit.LB to "315"),
+            reverse = true,
+            reverseSides = mapOf(WeightUnit.KG to listOf(PlateCount(25.0, 2), PlateCount(1.25, 1))),
+            updateCheck = false,
+            lastUpdateCheck = 123456789L,
+            latestUpdate = Update("100.05", "https://example.invalid/Evc.apk"),
+            notifiedVersion = "100.05",
+        )
+        assertEquals(data, AppDataCodec.decode(AppDataCodec.encode(data)))
+    }
+
+    @Test
+    fun `kayit yoksa ya da bozuksa varsayilan gelir`() {
+        assertEquals(AppData(), AppDataCodec.decode(null))
+        assertEquals(AppData(), AppDataCodec.decode("{bozuk"))
+        assertEquals(AppData(), AppDataCodec.decode("{}"))
+    }
+
+    @Test
+    fun `bozuk tek alan digerlerini silmez`() {
+        val json = """{"formula":"YOK","reps":99,"rpe":3.3,"effortMode":"RIR","gym":{"setups":[]},"history":7}"""
+        val data = AppDataCodec.decode(json)
+        assertEquals(EffortMode.RIR, data.effortMode)
+        assertEquals(Formula.RTS, data.formula)
+        assertEquals(15, data.reps)
+        assertEquals(8.0, data.rpe, 0.0)
+        assertEquals(Gym.default(), data.gym)
+        assertEquals(History(), data.history)
+    }
+
+    @Test
+    fun `GitHub surum yanitindan APK dosyalari okunur`() {
+        val json = """{"name":"Evc","assets":[{"name":"Evc.apk","browser_download_url":"u1"},{"name":"x"}]}"""
+        assertEquals(listOf(ReleaseAsset("Evc.apk", "u1")), parseReleaseAssets(json))
+    }
+}

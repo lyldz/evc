@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Üst başlık işareti: başlatıcı ön planının boşluksuz hali. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="30dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <group
+        android:translateX="-30"
+        android:translateY="-29.85">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M35,49 L72,49 L72,59 L46,59 L46,66.5 L75,66.5 L75,76.5 L35,76.5 Z" />
+        <path
+            android:fillColor="#F59E0B"
+            android:pathData="M35,49 L74.2,41 L72.2,31.2 L33,39.2 Z" />
+    </group>
+</vector>

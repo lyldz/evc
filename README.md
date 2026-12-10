@@ -13,10 +13,12 @@
 
 Ağır antrenman setleri arasında iki temel hesabı sıfır gecikmeyle ve tek elle çözmek için tasarlandı:
 
-- **1RM & RPE Hesaplayıcı (e1RM):** Ağırlık, tekrar sayısı ve RPE/RIR değerine göre RTS matrisi, Epley veya Brzycki formülleriyle tahmini 1RM hesaplar. Yüzdelik tablosu, hedef set (back-off) hesabı ve plaka artışına göre otomatik yuvarlama sunar.
-- **Barbell Plaka Hesaplayıcı:** Hedef ağırlık için bar ve klips ağırlığını düşerek tek tarafa takılacak plakaları IPF/IWF renk kodlu görsel bar üzerinde gösterir. Salon plaka envanteri, tersine hesaplama (plakadan ağırlığa) ve ısınma geçişleri (warm-up ramp) destekler.
+- **1RM & RPE Hesaplayıcı (e1RM):** Ağırlık, tekrar sayısı ve RPE/RIR değerine göre RTS matrisi, Epley, Brzycki veya Lombardi formülleriyle tahmini 1RM hesaplar. Yüzdelik tablosu, hedef set (back-off) hesabı ve plaka artışına göre otomatik yuvarlama sunar.
+- **Hızlı Kayıt:** Squat, Bench, Deadlift ve OHP için hareket başına son 10 tarihli kayıt; son kaydı tek dokunuşla geri çağırır.
+- **Barbell Plaka Hesaplayıcı:** Hedef ağırlık için bar ve klips ağırlığını düşerek tek tarafa takılacak plakaları IPF/IWF renk kodlu görsel bar üzerinde gösterir. Tersine hesaplama (plakadan ağırlığa) ve ısınma geçişleri (warm-up ramp) destekler.
+- **Salonum:** Birden çok adlandırılmış kurulum; bar, klips ve çift sayısıyla plaka envanteri, özel bar ve plaka.
 - **Tek Tıkla Köprü:** 1RM tablosundaki herhangi bir yüzdelik veya hedef set ağırlığına dokunulduğunda ağırlığı doğrudan Plaka Hesaplayıcıya aktarır.
-- **Spor Salonu Odaklı UX:** %100 çevrimdışı çalışma, hesap/giriş zorunluluğu yok, OLED karanlık tema (`#121316` / `#F59E0B`), `kg/lb` geçişi ve tek başparmakla kontrol.
+- **Spor Salonu Odaklı UX:** çevrimdışı çalışır; yalnız isteğe bağlı güncelleme kontrolü internet kullanır, hesap/giriş zorunluluğu yok, OLED karanlık tema (`#121316` / `#F59E0B`), `kg/lb` geçişi ve tek başparmakla kontrol.
 
 ## Teknoloji Yığını
 
