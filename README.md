@@ -1,34 +1,43 @@
-<p align="center"><img src="assets/evc-logo.svg" width="96" alt="Evc"></p>
+<p align="center">
+  <img src="assets/evc-logo.svg" width="96" height="96" alt="Evc Logo" />
+</p>
 
-# Evc
+<h1 align="center">Evc</h1>
 
-1RM & RPE hesaplayıcı + barbell plaka hesaplayıcı (Android). Giriş ve üyelik yok.
+<p align="center">
+  <em>Doruk, en yüksek nokta.</em><br />
+  Kuvvet antrenmanı ve powerlifting için çevrimdışı Android <strong>1RM / RPE</strong> ve <strong>Barbell Plaka Hesaplayıcı</strong>.
+</p>
 
-> Geliştirme sürüyor: hesaplama katmanı hazır, arayüz henüz iskelet halinde.
+## Neden Evc?
 
-## Özellikler
+Ağır antrenman setleri arasında iki temel hesabı sıfır gecikmeyle ve tek elle çözmek için tasarlandı:
 
-- 1RM hesabı: RTS (varsayılan), Epley, Brzycki, Lombardi; RPE ve RIR
-- Yüzde tablosu, hedef set ve yuvarlama (1.25 / 2.5 / 5)
-- Envantere bağlı plaka dizilimi, tersine mod, ısınma setleri
-- kg ve lb için ayrı bar ve plaka kurulumları
+- **1RM & RPE Hesaplayıcı (e1RM):** Ağırlık, tekrar sayısı ve RPE/RIR değerine göre RTS matrisi, Epley veya Brzycki formülleriyle tahmini 1RM hesaplar. Yüzdelik tablosu, hedef set (back-off) hesabı ve plaka artışına göre otomatik yuvarlama sunar.
+- **Barbell Plaka Hesaplayıcı:** Hedef ağırlık için bar ve klips ağırlığını düşerek tek tarafa takılacak plakaları IPF/IWF renk kodlu görsel bar üzerinde gösterir. Salon plaka envanteri, tersine hesaplama (plakadan ağırlığa) ve ısınma geçişleri (warm-up ramp) destekler.
+- **Tek Tıkla Köprü:** 1RM tablosundaki herhangi bir yüzdelik veya hedef set ağırlığına dokunulduğunda ağırlığı doğrudan Plaka Hesaplayıcıya aktarır.
+- **Spor Salonu Odaklı UX:** %100 çevrimdışı çalışma, hesap/giriş zorunluluğu yok, OLED karanlık tema (`#121316` / `#F59E0B`), `kg/lb` geçişi ve tek başparmakla kontrol.
 
-## Derleme
+## Teknoloji Yığını
+
+- **Dil:** Kotlin
+- **Arayüz:** Jetpack Compose & Material 3
+- **Mimari:** MVVM (Clean Architecture)
+- **Yerel Kayıt:** Jetpack DataStore Preferences
+- **Minimum SDK:** Android 8.0 (API 26) — Adaptive Icon ve Android 13+ Material You monokrom simge destekli
+
+## Kurulum ve Derleme
 
 ```bash
 git clone https://github.com/lyldz/evc.git
 cd evc
-./gradlew :domain:test assembleRelease
+./gradlew assembleDebug
 ```
 
-JDK 17 ve Android SDK 36 gerekir. `EVC_KEYSTORE_PATH`, `EVC_KEYSTORE_PASSWORD` ve
-`EVC_KEY_ALIAS` ortam değişkenleri yoksa release APK imzasız çıkar.
-
-## İndirme
-
-`main` dalındaki her güncelleme [Releases](https://github.com/lyldz/evc/releases) sayfasına
-`Evc.apk` olarak yüklenir.
+Veya projeyi doğrudan **Android Studio** ile açıp bir cihaza/emülatöre yükleyebilirsin.
 
 ## Lisans
 
-[MIT](LICENSE). 1RM formülleri [Liftosaur](https://github.com/astashov/liftosaur) araştırmasına dayanır.
+[MIT](LICENSE) lisansı ile dağıtılır.
+
+**APK indir:** [Releases](https://github.com/lyldz/evc/releases) sayfasından `Evc.apk`.
