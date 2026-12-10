@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Evc" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/evc_anodized_dark</item>
+    </style>
+</resources>
