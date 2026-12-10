@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,13 +69,13 @@ import com.lyldz.evc.ui.theme.Motion
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-private enum class Screen { HOME, SETTINGS, GYM }
-
+/** Alt menü; Salonum bir sekmenin üstüne açılır. */
 private enum class Tab(val title: String, val icon: Int) {
-    ONE_REP_MAX("1RM & RPE", R.drawable.ic_calculator),
+    CALCULATE("Hesapla", R.drawable.ic_calculator),
     PLATES("Plaka", R.drawable.ic_barbell),
     HISTORY("Geçmiş", R.drawable.ic_history),
     STATS("İstatistik", R.drawable.ic_stats),
+    SETTINGS("Ayarlar", R.drawable.ic_settings),
 }
 
 private const val UNDO_MS = 5_000L
@@ -87,22 +87,27 @@ fun EvcApp(viewModel: MainViewModel) {
     val checkStatus by viewModel.checkStatus.collectAsStateWithLifecycle()
     val update: (AppData.() -> AppData) -> Unit = viewModel::update
 
-    var tab by rememberSaveable { mutableStateOf(Tab.ONE_REP_MAX) }
+    var tab by rememberSaveable { mutableStateOf(Tab.CALCULATE) }
     // Salonum hem Plaka'dan hem Ayarlar'dan açılır; geri tuşu geldiği yere döner.
-    var stack by rememberSaveable { mutableStateOf(listOf(Screen.HOME.name)) }
-    val screen = Screen.valueOf(stack.last())
+    var gymOpen by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    fun open(next: Screen) {
+    fun show(next: Tab) {
         focus.clearFocus()
-        stack = stack + next.name
+        gymOpen = false
+        tab = next
+    }
+    fun openGym() {
+        focus.clearFocus()
+        gymOpen = true
     }
     fun back() {
         focus.clearFocus()
-        if (stack.size > 1) stack = stack.dropLast(1)
+        gymOpen = false
     }
-    BackHandler(enabled = stack.size > 1) { back() }
+    BackHandler(enabled = gymOpen) { back() }
 
-    val oneRepMaxList = rememberLazyListState()
+    // Sekme değiştirip dönünce üst sekme ve kaydırma konumu korunur.
+    val saved = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     fun offerUndo(message: String, undo: AppData.() -> AppData) {
@@ -127,95 +132,86 @@ fun EvcApp(viewModel: MainViewModel) {
         topBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = 8.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    when (screen) {
-                        Screen.HOME -> {
-                            Title()
-                            TextSegments(
-                                options = WeightUnit.entries.map { it.label },
-                                selected = data.unit.ordinal,
-                                onSelect = {
-                                    focus.clearFocus()
-                                    update { withUnit(WeightUnit.entries[it]) }
-                                },
-                                modifier = Modifier.width(96.dp),
-                            )
-                            if (tab == Tab.PLATES) {
-                                IconAction(R.drawable.ic_gym, "Salonum", { open(Screen.GYM) })
-                            }
-                            IconAction(R.drawable.ic_settings, "Ayarlar", { open(Screen.SETTINGS) })
-                        }
-                        else -> {
-                            IconAction(R.drawable.ic_back, "Geri", ::back)
-                            Text(
-                                if (screen == Screen.GYM) "Salonum" else "Ayarlar",
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                        }
+                    if (gymOpen) {
+                        IconAction(R.drawable.ic_back, "Geri", ::back)
+                        Text("Salonum", style = MaterialTheme.typography.titleLarge)
+                    } else {
+                        Title()
+                        TextSegments(
+                            options = WeightUnit.entries.map { it.label },
+                            selected = data.unit.ordinal,
+                            onSelect = {
+                                focus.clearFocus()
+                                update { withUnit(WeightUnit.entries[it]) }
+                            },
+                            modifier = Modifier.width(96.dp),
+                        )
+                        if (tab == Tab.PLATES) IconAction(R.drawable.ic_gym, "Salonum", ::openGym)
                     }
                 }
             }
         },
         bottomBar = {
-            if (screen == Screen.HOME) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 SlidingSegments(
                     count = Tab.entries.size,
                     selected = tab.ordinal,
-                    onSelect = {
-                        focus.clearFocus()
-                        tab = Tab.entries[it]
-                    },
+                    onSelect = { show(Tab.entries[it]) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    height = 64.dp,
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    height = 60.dp,
                 ) { index, color ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(Tab.entries[index].icon), contentDescription = null, tint = color)
-                        Text(Tab.entries[index].title, color = color, style = MaterialTheme.typography.labelLarge)
+                        Text(Tab.entries[index].title, color = color, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
                 }
             }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            data.availableUpdate()?.takeIf { screen == Screen.HOME }?.let { UpdateBanner(it) }
+            data.availableUpdate()?.takeIf { !gymOpen }?.let { UpdateBanner(it) }
             AnimatedContent(
-                targetState = screen to tab,
+                targetState = tab to gymOpen,
                 transitionSpec = {
-                    fun order(state: Pair<Screen, Tab>) = state.first.ordinal * Tab.entries.size + state.second.ordinal
-                    val forward = order(targetState) > order(initialState)
-                    val direction = if (forward) 1 else -1
-                    (fadeIn(Motion.medium()) + slideInHorizontally(Motion.medium()) { direction * it / 8 }) togetherWith
-                        (fadeOut(Motion.small()) + slideOutHorizontally(Motion.medium()) { -direction * it / 8 })
+                    fun order(state: Pair<Tab, Boolean>) = state.first.ordinal * 2 + if (state.second) 1 else 0
+                    val direction = if (order(targetState) > order(initialState)) 1 else -1
+                    (fadeIn(Motion.medium()) + slideInHorizontally(Motion.medium()) { direction * it / 12 }) togetherWith
+                        (fadeOut(Motion.small()) + slideOutHorizontally(Motion.medium()) { -direction * it / 12 })
                 },
                 label = "screen",
-            ) { (shownScreen, shownTab) ->
-                when (shownScreen) {
-                    Screen.HOME -> when (shownTab) {
-                        Tab.ONE_REP_MAX -> OneRepMaxScreen(
-                            data = data,
-                            listState = oneRepMaxList,
-                            update = update,
-                            onSendToPlate = {
-                                focus.clearFocus()
-                                update { sendToPlate(it) }
-                                tab = Tab.PLATES
-                            },
-                            onDeleteRecord = ::deleteRecord,
-                            onSaved = { lift, id ->
-                                offerUndo("${lift.title} geçmişe kaydedildi") { copy(history = history.remove(lift, id)) }
-                            },
-                        )
-                        Tab.PLATES -> PlateScreen(data, update) { open(Screen.GYM) }
-                        Tab.HISTORY -> HistoryScreen(data, update, ::deleteRecord)
-                        Tab.STATS -> StatsScreen(data)
+            ) { (shownTab, shownGym) ->
+                saved.SaveableStateProvider(if (shownGym) "GYM" else shownTab.name) {
+                    if (shownGym) {
+                        GymScreen(data, update, ::offerUndo)
+                    } else {
+                        when (shownTab) {
+                            Tab.CALCULATE -> OneRepMaxScreen(
+                                data = data,
+                                update = update,
+                                onSendToPlate = {
+                                    focus.clearFocus()
+                                    update { sendToPlate(it) }
+                                    // Plaka hep Hedef sekmesiyle açılır.
+                                    saved.removeState(Tab.PLATES.name)
+                                    tab = Tab.PLATES
+                                },
+                                onDeleteRecord = ::deleteRecord,
+                                onSaved = { lift, id ->
+                                    offerUndo("${lift.title} geçmişe kaydedildi") { copy(history = history.remove(lift, id)) }
+                                },
+                            )
+                            Tab.PLATES -> PlateScreen(data, update, ::openGym)
+                            Tab.HISTORY -> HistoryScreen(data, update, ::deleteRecord)
+                            Tab.STATS -> StatsScreen(data)
+                            Tab.SETTINGS -> SettingsScreen(data, checkStatus, update, viewModel::checkForUpdate, ::openGym)
+                        }
                     }
-                    Screen.SETTINGS -> SettingsScreen(data, checkStatus, update, viewModel::checkForUpdate) { open(Screen.GYM) }
-                    Screen.GYM -> GymScreen(data, update, ::offerUndo)
                 }
             }
         }

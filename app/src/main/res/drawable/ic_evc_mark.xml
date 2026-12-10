@@ -9,7 +9,7 @@
         android:translateX="-30"
         android:translateY="-29.85">
         <path
-            android:fillColor="#FFFFFF"
+            android:fillColor="@color/evc_mark_ink"
             android:pathData="M35,49 L72,49 L72,59 L46,59 L46,66.5 L75,66.5 L75,76.5 L35,76.5 Z" />
         <path
             android:fillColor="#F59E0B"

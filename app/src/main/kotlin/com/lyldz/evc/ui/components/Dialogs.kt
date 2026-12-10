@@ -2,6 +2,7 @@ package com.lyldz.evc.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -11,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lyldz.evc.domain.parseWeight
 
@@ -52,11 +54,12 @@ fun NameDialog(
     }
 }
 
-/** Ağırlık girişi; [allowZero] klips için. */
+/** Ağırlık girişi (çark ya da elle); [allowZero] klips için. */
 @Composable
 fun NumberDialog(
     title: String,
     label: String,
+    step: Double,
     onConfirm: (Double) -> Unit,
     onDismiss: () -> Unit,
     allowZero: Boolean = false,
@@ -64,6 +67,6 @@ fun NumberDialog(
     var text by rememberSaveable { mutableStateOf("") }
     val value = parseWeight(text)?.takeIf { it > 0 || allowZero }
     FormDialog(title, value != null, { value?.let(onConfirm) }, onDismiss) {
-        WeightField(value = text, onChange = { text = it }, label = label)
+        WeightWheel(label, text, step, { text = it }, Modifier.fillMaxWidth())
     }
 }

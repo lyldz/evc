@@ -1,16 +1,12 @@
 package com.lyldz.evc.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -30,7 +26,9 @@ import com.lyldz.evc.domain.isNewerVersion
 import com.lyldz.evc.domain.label
 import com.lyldz.evc.domain.roundingSteps
 import com.lyldz.evc.ui.CheckStatus
+import com.lyldz.evc.ui.components.PageColumn
 import com.lyldz.evc.ui.components.PressButton
+import com.lyldz.evc.ui.components.TabbedPages
 import com.lyldz.evc.ui.components.SectionCard
 import com.lyldz.evc.ui.components.SectionTitle
 import com.lyldz.evc.ui.components.TextSegments
@@ -46,11 +44,9 @@ fun SettingsScreen(
     onOpenGym: () -> Unit,
 ) {
     val context = LocalContext.current
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SectionCard {
+    TabbedPages(listOf("Hesap", "Güncelleme")) { page ->
+        PageColumn {
+        if (page == 0) SectionCard {
             SectionTitle("1RM formülü (önizleme: RPE 10)")
             Formula.entries.forEach { formula ->
                 Row(
@@ -73,7 +69,7 @@ fun SettingsScreen(
             }
         }
 
-        SectionCard {
+        if (page == 0) SectionCard {
             SectionTitle("Yuvarlama adımı (${data.unit.label})")
             TextSegments(
                 options = roundingSteps(data.unit).map { formatWeight(it) },
@@ -83,7 +79,7 @@ fun SettingsScreen(
             PressButton("Salonum (barlar ve plakalar)", onOpenGym, Modifier.fillMaxWidth())
         }
 
-        SectionCard {
+        if (page == 1) SectionCard {
             SectionTitle("Güncelleme")
             Row(
                 Modifier
@@ -118,6 +114,7 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
         }
     }
 }
