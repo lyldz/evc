@@ -51,7 +51,7 @@ jobs:
         env:
           EVC_KEYSTORE_PASSWORD: ${{ secrets.EVC_KEYSTORE_PASSWORD }}
           EVC_KEY_ALIAS: ${{ secrets.EVC_KEY_ALIAS }}
-        run: ./gradlew :domain:test testReleaseUnitTest assembleRelease
+        run: ./gradlew :domain:test testDebugUnitTest assembleRelease
 
       - name: İmzayı doğrula ve APK'yı adlandır
         env:
