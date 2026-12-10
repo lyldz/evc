@@ -13,8 +13,8 @@ private val STANDARD_BARS = mapOf(
 
 private val STANDARD_PLATES = mapOf(
     WeightUnit.KG to listOf(
-        Plate(25.0, 4), Plate(20.0, 1), Plate(15.0, 1), Plate(10.0, 1),
-        Plate(5.0, 1), Plate(2.5, 1), Plate(1.25, 1), Plate(0.5, 0),
+        Plate(25.0, 1), Plate(20.0, 1), Plate(15.0, 1), Plate(10.0, 1), Plate(5.0, 2),
+        Plate(2.5, 1), Plate(2.0, 1), Plate(1.0, 1), Plate(0.5, 1),
     ),
     WeightUnit.LB to listOf(
         Plate(45.0, 4), Plate(35.0, 1), Plate(25.0, 1), Plate(10.0, 2),
@@ -73,7 +73,8 @@ data class Setup(
     fun withClip(weight: Double): Setup =
         if (weight.isFinite() && weight >= 0) copy(clipWeight = weight) else this
 
-    fun load(target: Double): PlateLoad = calculateLoad(target, barWeight, clipWeight, plates)
+    fun load(target: Double, step: Double? = null): PlateLoad =
+        calculateLoad(target, barWeight, clipWeight, plates, step)
 
     companion object {
         fun olympic(id: String, name: String, unit: WeightUnit): Setup = Setup(

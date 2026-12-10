@@ -4,6 +4,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,14 +34,15 @@ import com.lyldz.evc.domain.Formula
 import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.LiftRecord
 import com.lyldz.evc.domain.MAX_WEIGHT
-import com.lyldz.evc.domain.ROUNDING_INCREMENTS
 import com.lyldz.evc.domain.RPE_STEPS
 import com.lyldz.evc.domain.formatWeight
 import com.lyldz.evc.domain.label
 import com.lyldz.evc.domain.parseWeight
 import com.lyldz.evc.domain.rirFromRpe
 import com.lyldz.evc.domain.roundToIncrement
+import com.lyldz.evc.domain.roundingSteps
 import com.lyldz.evc.ui.components.IconAction
+import com.lyldz.evc.ui.components.Note
 import com.lyldz.evc.ui.components.PressButton
 import com.lyldz.evc.ui.components.SectionCard
 import com.lyldz.evc.ui.components.SectionTitle
@@ -93,6 +97,7 @@ private fun OutsideTableWarning() {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OneRepMaxScreen(
     data: AppData,
@@ -104,6 +109,7 @@ fun OneRepMaxScreen(
     val view = remember(data) { oneRepMaxView(data) }
     val unit = data.unit.label
     val focus = LocalFocusManager.current
+    val typing = WindowInsets.isImeVisible
     val records = data.history.of(data.lift)
     val dates = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale.forLanguageTag("tr-TR")) }
 
@@ -146,6 +152,11 @@ fun OneRepMaxScreen(
                     onSelect = { update { copy(effortMode = EffortMode.entries[it]) } },
                 )
                 EffortStepper(data.rpe, data.effortMode, data.effortMode.name) { update { copy(rpe = it) } }
+                // Klavye açıkken gizlenir; yoksa sonuç klavyenin altında kalıyor.
+                if (!typing) {
+                    Note("RPE (zorluk, 1-10): Set ne kadar zor geldi. 10 = hiç tekrar kalmadı; 8 = 2 tekrar daha yapabilirdim.")
+                    Note("RIR (yedekte kalan tekrar): Setten sonra kaç tekrar daha yapabilirdin. RIR 2 = RPE 8.")
+                }
             }
         }
 
@@ -157,11 +168,12 @@ fun OneRepMaxScreen(
                     Text("Ağırlık girin", style = MaterialTheme.typography.headlineMedium)
                 } else {
                     // Sayı eski değerden yenisine sayarak geçer.
-                    val shown by animateFloatAsState(result.toFloat(), tween(600), label = "e1rm")
-                    val settled = shown == result.toFloat()
-                    TapRow(onClick = { onSendToPlate(roundToIncrement(result, data.increment)) }) {
+                    val rounded = view.shownOneRepMax ?: result
+                    val shown by animateFloatAsState(rounded.toFloat(), tween(600), label = "e1rm")
+                    val settled = shown == rounded.toFloat()
+                    TapRow(onClick = { view.oneRepMaxLoad?.let(onSendToPlate) }) {
                         Text(
-                            "${formatWeight(if (settled) result else shown.toDouble(), 1)} $unit",
+                            "${formatWeight(if (settled) rounded else shown.toDouble(), if (settled) 2 else 1)} $unit",
                             style = MaterialTheme.typography.displayMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
@@ -169,6 +181,7 @@ fun OneRepMaxScreen(
                     }
                 }
                 if (view.outsideTable) OutsideTableWarning()
+                Note("1RM: bir kez kaldırabileceğin en fazla ağırlık. e1RM: tahmini 1RM.")
                 TextSegments(
                     options = Formula.entries.map { it.title },
                     selected = data.formula.ordinal,
@@ -208,9 +221,9 @@ fun OneRepMaxScreen(
                 SectionCard {
                     SectionTitle("Yüzde tablosu · yuvarlama ($unit)")
                     TextSegments(
-                        options = ROUNDING_INCREMENTS.map { formatWeight(it) },
-                        selected = ROUNDING_INCREMENTS.indexOf(data.increment),
-                        onSelect = { update { withIncrement(ROUNDING_INCREMENTS[it]) } },
+                        options = roundingSteps(data.unit).map { formatWeight(it) },
+                        selected = roundingSteps(data.unit).indexOf(data.increment),
+                        onSelect = { update { withIncrement(roundingSteps(this.unit)[it]) } },
                     )
                     Column {
                         view.table.forEach { row ->
@@ -270,7 +283,8 @@ fun OneRepMaxScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                "e1RM ${formatWeight(record.oneRepMax, 1)} ${record.unit.label} · " +
+                                "e1RM ${formatWeight(roundToIncrement(record.oneRepMax, data.stepFor(record.unit)), 2)} " +
+                                    "${record.unit.label} · " +
                                     dates.format(Date(record.id)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

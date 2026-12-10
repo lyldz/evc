@@ -90,6 +90,16 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Küçük gri açıklama notu. */
+@Composable
+fun Note(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 /** Basılırken hafifçe küçülen dokunma alanı. */
 @Composable
 fun PressSurface(

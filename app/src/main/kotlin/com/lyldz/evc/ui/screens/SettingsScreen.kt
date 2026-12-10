@@ -24,11 +24,11 @@ import androidx.compose.ui.unit.dp
 import com.lyldz.evc.BuildConfig
 import com.lyldz.evc.data.AppData
 import com.lyldz.evc.domain.Formula
-import com.lyldz.evc.domain.ROUNDING_INCREMENTS
 import com.lyldz.evc.domain.formatWeight
 import com.lyldz.evc.domain.formulaPreview
 import com.lyldz.evc.domain.isNewerVersion
 import com.lyldz.evc.domain.label
+import com.lyldz.evc.domain.roundingSteps
 import com.lyldz.evc.ui.CheckStatus
 import com.lyldz.evc.ui.components.PressButton
 import com.lyldz.evc.ui.components.SectionCard
@@ -76,9 +76,9 @@ fun SettingsScreen(
         SectionCard {
             SectionTitle("Yuvarlama adımı (${data.unit.label})")
             TextSegments(
-                options = ROUNDING_INCREMENTS.map { formatWeight(it) },
-                selected = ROUNDING_INCREMENTS.indexOf(data.increment),
-                onSelect = { update { withIncrement(ROUNDING_INCREMENTS[it]) } },
+                options = roundingSteps(data.unit).map { formatWeight(it) },
+                selected = roundingSteps(data.unit).indexOf(data.increment),
+                onSelect = { update { withIncrement(roundingSteps(this.unit)[it]) } },
             )
             PressButton("Salonum (barlar ve plakalar)", onOpenGym, Modifier.fillMaxWidth())
         }

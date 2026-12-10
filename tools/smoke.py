@@ -64,6 +64,20 @@ def tap(pattern, scroll=True):
     time.sleep(1.5)
 
 
+def tap_first_plate():
+    """Bar çiziminde dayamaya en yakın plakaya dokunur (ölçüler Plates.kt ile aynı)."""
+    density = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    see(r"^Bar çizimi")
+    for node in nodes():
+        if node.get("content-desc", "").startswith("Bar çizimi"):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+            x = x1 + int((x2 - x1) * 0.22 + 25 * density)
+            adb("shell", "input", "tap", str(x), str((y1 + y2) // 2))
+            time.sleep(1.5)
+            return
+    raise AssertionError("Bar çizimi yok")
+
+
 def top():
     for _ in range(6):
         swipe(False)
@@ -93,7 +107,7 @@ adb("logcat", "-c")
 try:
     launch()
     see(r"^v\d+\.\d+$", scroll=False)
-    see(r"^123,1 kg$", scroll=False)  # 100 kg × 5 @ RPE 8, RTS
+    see(r"^123 kg$", scroll=False)  # 100 kg × 5 @ RPE 8, Epley, adım 1 kg
     shot("01-1rm")
 
     tap(r"^Tekrar artır$")
@@ -108,15 +122,21 @@ try:
     tap(r"^Geri al$", scroll=False)
     see(r"^100 kg × 5 @ RPE 8$")
 
-    tap(r"^%90$")  # 123,09 × 0,9 = 110,8 -> 110 kg Plaka sekmesine
-    see(r"^Toplam: 110 kg$")
-    see(r"^Tek Taraf: 1× 25 kg, 1× 20 kg$")
+    tap(r"^%90$")  # 123,33 × 0,9 = 111 kg Plaka sekmesine
+    see(r"^Toplam: 111 kg$")
+    see(r"^Tek Taraf: 1× 25 kg, 1× 20 kg, 1× 0,5 kg$")
     shot("04-plaka")
     tap(r"^\+10$")
-    see(r"^Toplam: 120 kg$")
+    see(r"^Toplam: 121 kg$")
     see(r"^%80 · ")
     shot("05-isinma")
     top()
+    tap_first_plate()  # çizimdeki 25 kg
+    see(r"^Toplam: 71 kg$")
+    see(r"^Her iki tarafa ekle$")
+    shot("05b-plaka-cikarildi")
+    top()
+    tap(r"^Hedef$")
     tap(r"^Tersine$")
     see(r"^Her iki tarafa ekle$")
     shot("06-tersine")
@@ -173,7 +193,7 @@ try:
     shot("13-yeniden-acilis")
     top()
     type_into(r"^Ağırlık \(kg\)$", "142.5")
-    see(r"^175,4 kg$")
+    see(r"^176 kg$")
     shot("14-klavye")
 finally:
     log = adb("logcat", "-d", "-v", "brief")

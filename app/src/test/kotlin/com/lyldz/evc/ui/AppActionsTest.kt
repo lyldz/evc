@@ -5,6 +5,7 @@ import com.lyldz.evc.domain.Formula
 import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.PlateCount
 import com.lyldz.evc.domain.WeightUnit
+import com.lyldz.evc.ui.components.plateIndexAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,16 +14,16 @@ import org.junit.Test
 
 class AppActionsTest {
 
-    private val data = AppData() // 100 kg, 5 tekrar, RPE 8, RTS
+    private val data = AppData(formula = Formula.RTS) // 100 kg, 5 tekrar, RPE 8, adım 1 kg
 
     @Test
     fun `1RM gorunumu anlik hesaplanir`() {
         val view = oneRepMaxView(data)
         assertEquals(123.09, view.oneRepMax!!, 0.01)
         assertEquals(11, view.table.size)
-        assertEquals(122.5, view.table.first().weight, 0.0)
-        // 3 tekrar @ 8 -> x = 4 -> %86,53 -> 106,5 -> 107,5
-        assertEquals(107.5, view.targetWeight!!, 0.0)
+        assertEquals(123.0, view.table.first().weight, 0.0)
+        // 3 tekrar @ 8 -> x = 4 -> %86,53 -> 106,5 -> aşağı 106
+        assertEquals(106.0, view.targetWeight!!, 0.0)
         assertFalse(view.outsideTable)
     }
 
@@ -117,5 +118,32 @@ class AppActionsTest {
         val reverse = data.enterReverse()
         val fewer = reverse.copy(gym = reverse.gym.update(reverse.gym.active.setPairs(25.0, 0)))
         assertEquals(listOf(PlateCount(15.0, 1)), plateView(fewer).perSide)
+    }
+
+    @Test
+    fun `varsayilan formul Epley ve sonuc adima yuvarlanir`() {
+        val view = oneRepMaxView(AppData())
+        assertEquals(100 * (1 + 7.0 / 30), view.oneRepMax!!, 0.001) // 5 tekrar + 2 yedek
+        assertEquals(123.0, view.shownOneRepMax!!, 0.0)
+        assertEquals(123.0, view.oneRepMaxLoad!!, 0.0)
+    }
+
+    @Test
+    fun `hedef modda bardaki plakaya dokununca plaka iner`() {
+        val result = data.removeLoadedPlate(15.0)
+        assertTrue(result.reverse)
+        assertEquals(listOf(PlateCount(25.0, 1)), plateView(result).perSide)
+        assertEquals(70.0, plateView(result).total, 0.0)
+        assertEquals(20.0, plateView(result.removeLoadedPlate(25.0)).total, 0.0)
+    }
+
+    @Test
+    fun `dokunulan konum plakaya cevrilir`() {
+        // başlangıç 100, aralık 2, genişlik 20: plakalar 102..122, 124..144
+        assertEquals(0, plateIndexAt(110f, 100f, 20f, 2f, 2))
+        assertEquals(1, plateIndexAt(130f, 100f, 20f, 2f, 2))
+        assertNull(plateIndexAt(90f, 100f, 20f, 2f, 2))
+        assertNull(plateIndexAt(160f, 100f, 20f, 2f, 2))
+        assertNull(plateIndexAt(110f, 100f, 0f, 2f, 0))
     }
 }

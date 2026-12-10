@@ -5,6 +5,7 @@ import com.lyldz.evc.domain.Gym
 import com.lyldz.evc.domain.History
 import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.LiftRecord
+import com.lyldz.evc.domain.Plate
 import com.lyldz.evc.domain.PlateCount
 import com.lyldz.evc.domain.ReleaseAsset
 import com.lyldz.evc.domain.Update
@@ -24,7 +25,7 @@ class AppDataCodecTest {
                 .add(Lift.OHP, LiftRecord(11, 135.0, 5, 9.0, WeightUnit.LB, 160.0)),
             formula = Formula.LOMBARDI,
             effortMode = EffortMode.RIR,
-            increments = mapOf(WeightUnit.KG to 1.25, WeightUnit.LB to 2.5),
+            increments = mapOf(WeightUnit.KG to 1.5, WeightUnit.LB to 2.5),
             lift = Lift.BENCH,
             weights = mapOf(WeightUnit.KG to "102,5", WeightUnit.LB to ""),
             reps = 12,
@@ -54,7 +55,7 @@ class AppDataCodecTest {
         val json = """{"formula":"YOK","reps":99,"rpe":3.3,"effortMode":"RIR","gym":{"setups":[]},"history":7}"""
         val data = AppDataCodec.decode(json)
         assertEquals(EffortMode.RIR, data.effortMode)
-        assertEquals(Formula.RTS, data.formula)
+        assertEquals(Formula.EPLEY, data.formula)
         assertEquals(15, data.reps)
         assertEquals(8.0, data.rpe, 0.0)
         assertEquals(Gym.default(), data.gym)
@@ -65,5 +66,23 @@ class AppDataCodecTest {
     fun `GitHub surum yanitindan APK dosyalari okunur`() {
         val json = """{"name":"Evc","assets":[{"name":"Evc.apk","browser_download_url":"u1"},{"name":"x"}]}"""
         assertEquals(listOf(ReleaseAsset("Evc.apk", "u1")), parseReleaseAssets(json))
+    }
+
+    @Test
+    fun `eski surum kaydi Epley, 1 kg adim ve yeni plaka listesine gecer`() {
+        val gym = Gym.default().addSetup("ev", "Ev", WeightUnit.KG).select("olimpik-kg")
+        val old = AppData(
+            gym = gym.update(gym.active.copy(plates = listOf(Plate(25.0, 4), Plate(1.25, 1)), barWeight = 15.0)),
+            formula = Formula.RTS,
+            increments = mapOf(WeightUnit.KG to 2.5, WeightUnit.LB to 2.5),
+        )
+        val json = org.json.JSONObject(AppDataCodec.encode(old)).apply { remove("schema") }.toString()
+        val data = AppDataCodec.decode(json)
+        assertEquals(Formula.EPLEY, data.formula)
+        assertEquals(1.0, data.increments.getValue(WeightUnit.KG), 0.0)
+        assertEquals(2.5, data.increments.getValue(WeightUnit.LB), 0.0)
+        assertEquals(Gym.default().active.plates, data.gym.active.plates)
+        assertEquals(15.0, data.gym.active.barWeight, 0.0)
+        assertEquals(old.gym.setups.first { it.id == "ev" }, data.gym.setups.first { it.id == "ev" })
     }
 }

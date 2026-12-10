@@ -25,6 +25,10 @@ import com.lyldz.evc.domain.warmupSets
 
 data class OneRepMaxView(
     val oneRepMax: Double?,
+    /** Ekranda gösterilen, adıma yuvarlanmış tahmin. */
+    val shownOneRepMax: Double?,
+    /** Tahminin bara kurulabilen hali (Plaka sekmesine bu aktarılır). */
+    val oneRepMaxLoad: Double?,
     val table: List<PercentRow>,
     val targetWeight: Double?,
     val outsideTable: Boolean,
@@ -44,12 +48,13 @@ private fun AppData.parsedWeight(): Double? = parseWeight(weight)?.takeIf { it >
 fun oneRepMaxView(data: AppData): OneRepMaxView {
     val oneRepMax = data.parsedWeight()?.let { estimateOneRepMax(it, data.reps, data.rpe, data.formula) }
     val rts = data.formula == Formula.RTS
+    fun loadable(weight: Double) = data.gym.active.load(weight, data.increment).total
     return OneRepMaxView(
         oneRepMax = oneRepMax,
-        table = oneRepMax?.let { percentTable(it, data.increment) }.orEmpty(),
-        targetWeight = oneRepMax?.let {
-            roundToIncrement(targetWeight(it, data.targetReps, data.targetRpe, data.formula), data.increment)
-        },
+        shownOneRepMax = oneRepMax?.let { roundToIncrement(it, data.increment) },
+        oneRepMaxLoad = oneRepMax?.let(::loadable),
+        table = oneRepMax?.let { percentTable(it, ::loadable) }.orEmpty(),
+        targetWeight = oneRepMax?.let { loadable(targetWeight(it, data.targetReps, data.targetRpe, data.formula)) },
         outsideTable = rts && isOutsideRtsTable(data.reps, data.rpe),
         targetOutsideTable = rts && isOutsideRtsTable(data.targetReps, data.targetRpe),
     )
@@ -61,7 +66,7 @@ private fun AppData.reverseSide(): List<PlateCount> =
 fun plateView(data: AppData): PlateView {
     val setup = data.gym.active
     val target = parseWeight(data.plateTarget) ?: 0.0
-    val load = setup.load(target)
+    val load = setup.load(target, data.increment)
     val perSide = if (data.reverse) data.reverseSide() else load.perSide
     val total = if (data.reverse) totalWeight(setup.barWeight, setup.clipWeight, perSide) else load.total
     val working = if (data.reverse) total else target
@@ -113,6 +118,9 @@ fun AppData.addReversePlate(weight: Double): AppData =
     withReverseSide(addPlate(reverseSide(), weight, gym.active.plates))
 
 fun AppData.removeReversePlate(weight: Double): AppData = withReverseSide(removePlate(reverseSide(), weight))
+
+/** Bar çizimindeki plakaya dokunma: o çift iner, elle yükleme (Tersine) moduna geçilir. */
+fun AppData.removeLoadedPlate(weight: Double): AppData = enterReverse().removeReversePlate(weight)
 
 fun AppData.clearReverse(): AppData = withReverseSide(emptyList())
 

@@ -32,30 +32,40 @@ private fun Double.toUnits(): Long = (this * SCALE).roundToLong()
 /**
  * Hedefi aşmadan hedefe en yakın dizilimi bulur. Eşit toplamlar arasında ağır plakalar
  * önceliklidir; açgözlü seçim tam sonuç veriyorsa sonuç onunla aynıdır, tıkanıyorsa
- * (ör. 20+? yerine 15+15) geri döner.
+ * (ör. 20+? yerine 15+15) geri döner. Liftosaur gibi hep aşağı yuvarlar.
  *
- * [clip] iki klipsin toplam ağırlığıdır.
+ * [clip] iki klipsin toplam ağırlığıdır. [step] verilirse toplam onun katı olur; hiçbir
+ * kat kurulamıyorsa adım yok sayılır.
  */
-fun calculateLoad(target: Double, bar: Double, clip: Double, inventory: List<Plate>): PlateLoad {
+fun calculateLoad(
+    target: Double,
+    bar: Double,
+    clip: Double,
+    inventory: List<Plate>,
+    step: Double? = null,
+): PlateLoad {
     val empty = bar + clip
     if (target.toUnits() < empty.toUnits()) return PlateLoad(emptyList(), empty, 0.0, belowBar = true)
 
-    val perSide = bestSide(floor((target - empty) / 2 * SCALE + 1e-6).toLong(), inventory)
+    val stepUnits = step?.toUnits()?.takeIf { it > 0 }
+    val perSide = bestSide(floor((target - empty) / 2 * SCALE + 1e-6).toLong(), inventory) { side ->
+        stepUnits == null || (empty.toUnits() + 2 * side) % stepUnits == 0L
+    }
     val total = totalWeight(bar, clip, perSide)
     val shortfall = (target.toUnits() - total.toUnits()).coerceAtLeast(0).toDouble() / SCALE
     return PlateLoad(perSide, total, shortfall, belowBar = false)
 }
 
-private fun bestSide(limit: Long, inventory: List<Plate>): List<PlateCount> {
+private fun bestSide(limit: Long, inventory: List<Plate>, fits: (Long) -> Boolean): List<PlateCount> {
     val plates = inventory
         .filter { it.pairs > 0 && it.weight.toUnits() > 0 }
         .sortedByDescending { it.weight }
     if (plates.isEmpty()) return emptyList()
 
-    val step = plates.map { it.weight.toUnits() }.reduce(::gcd)
+    val unit = plates.map { it.weight.toUnits() }.reduce(::gcd)
     val everything = plates.sumOf { it.weight.toUnits() * it.pairs }
-    val size = (minOf(limit, everything) / step).toInt()
-    val widths = plates.map { (it.weight.toUnits() / step).toInt() }
+    val size = (minOf(limit, everything) / unit).toInt()
+    val widths = plates.map { (it.weight.toUnits() / unit).toInt() }
 
     // reachable[i][s]: i ve sonrasındaki plakalarla tam s elde edilebilir mi?
     val reachable = Array(plates.size + 1) { BooleanArray(size + 1) }
@@ -74,7 +84,8 @@ private fun bestSide(limit: Long, inventory: List<Plate>): List<PlateCount> {
         }
     }
 
-    var remaining = (size downTo 0).first { reachable[0][it] }
+    var remaining = (size downTo 0).firstOrNull { reachable[0][it] && fits(it * unit) }
+        ?: (size downTo 0).first { reachable[0][it] }
     return buildList {
         plates.forEachIndexed { i, plate ->
             val count = (minOf(plate.pairs, remaining / widths[i]) downTo 0)
@@ -117,10 +128,11 @@ fun warmupSets(
     bar: Double,
     clip: Double,
     inventory: List<Plate>,
-    increment: Double,
+    step: Double,
 ): List<WarmupSet> = listOf(40, 60, 80).map { percent ->
-    val target = roundToIncrement(working * percent / 100, increment).coerceAtLeast(bar + clip)
-    WarmupSet(percent, target, calculateLoad(target, bar, clip, inventory))
+    val target = (working * percent / 100).coerceAtLeast(bar + clip)
+    val load = calculateLoad(target, bar, clip, inventory, step)
+    WarmupSet(percent, load.total, load)
 }
 
 /** Envanter küçülünce tersine moddaki takılı plakaları eldeki çift sayısına indirir. */

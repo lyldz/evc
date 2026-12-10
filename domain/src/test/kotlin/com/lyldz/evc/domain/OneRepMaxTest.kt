@@ -97,7 +97,7 @@ class OneRepMaxTest {
 
     @Test
     fun `yuzde tablosu 100 den 50 ye 5 er adimdir ve yuvarlanir`() {
-        val table = percentTable(143.0, 2.5)
+        val table = percentTable(143.0) { roundToIncrement(it, 2.5) }
         assertEquals((100 downTo 50 step 5).toList(), table.map { it.percent })
         assertEquals(142.5, table.first().weight, exact)
         assertEquals(72.5, table.last().weight, exact) // 71.5 -> 72.5
