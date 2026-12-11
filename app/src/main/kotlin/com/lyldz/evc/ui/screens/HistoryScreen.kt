@@ -25,6 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import com.lyldz.evc.ui.components.EffortWheel
+import com.lyldz.evc.ui.components.RepsWheel
+import com.lyldz.evc.ui.components.WeightWheel
+import com.lyldz.evc.ui.components.WheelSpacing
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,10 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lyldz.evc.R
 import com.lyldz.evc.data.AppData
-import com.lyldz.evc.data.REPS_RANGE
 import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.LiftRecord
-import com.lyldz.evc.domain.RPE_STEPS
 import com.lyldz.evc.domain.dayOf
 import com.lyldz.evc.domain.formatWeight
 import com.lyldz.evc.domain.label
@@ -48,8 +54,6 @@ import com.lyldz.evc.ui.components.IconAction
 import com.lyldz.evc.ui.components.LiftSegments
 import com.lyldz.evc.ui.components.PressButton
 import com.lyldz.evc.ui.components.SectionCard
-import com.lyldz.evc.ui.components.Stepper
-import com.lyldz.evc.ui.components.WeightField
 import com.lyldz.evc.ui.components.icon
 import com.lyldz.evc.ui.saveSet
 import java.time.ZoneId
@@ -67,43 +71,53 @@ fun HistoryScreen(
     update: (AppData.() -> AppData) -> Unit,
     onDelete: (Lift, LiftRecord) -> Unit,
 ) {
-    var filter by rememberSaveable { mutableStateOf<Lift?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     val entries = remember(data.history) { data.history.entries() }
-    val shown = entries.filter { filter == null || it.first == filter }
+    val filters = remember { listOf<Lift?>(null) + Lift.entries }
+    val pager = rememberPagerState { filters.size }
+    val scope = rememberCoroutineScope()
+    val filter = filters[pager.currentPage]
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "header") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LiftSegments(filter, withAll = true) { filter = it }
-                PressButton("+ Set ekle", { adding = true }, Modifier.fillMaxWidth(), primary = true)
-                if (shown.isEmpty()) Text("Henüz kayıt yok.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LiftSegments(filters[pager.targetPage], withAll = true) {
+                scope.launch { pager.animateScrollToPage(filters.indexOf(it)) }
             }
+            PressButton("+ Set ekle", { adding = true }, Modifier.fillMaxWidth(), primary = true)
         }
-        items(shown, key = { it.second.id }) { (lift, record) ->
-            SectionCard(Modifier.animateItem()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(lift.icon), contentDescription = null, modifier = Modifier.size(36.dp))
-                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text(
-                            "${formatWeight(record.weight)} ${record.unit.label} × ${record.reps} @ " +
-                                "RPE ${formatWeight(record.rpe)}",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        val e1rm = roundToIncrement(record.oneRepMax, data.stepFor(record.unit))
-                        Text(
-                            "${lift.title} · e1RM ${formatWeight(e1rm, 2)} ${record.unit.label}\n${dateText(record.date)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            val shown = entries.filter { filters[page] == null || it.first == filters[page] }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (shown.isEmpty()) {
+                    item(key = "empty") { Text("Henüz kayıt yok.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                items(shown, key = { it.second.id }) { (lift, record) ->
+                    SectionCard(Modifier.animateItem()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(painterResource(lift.icon), contentDescription = null, modifier = Modifier.size(36.dp))
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(
+                                    "${formatWeight(record.weight)} ${record.unit.label} × ${record.reps} @ " +
+                                        "RPE ${formatWeight(record.rpe)}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                val e1rm = roundToIncrement(record.oneRepMax, data.stepFor(record.unit))
+                                Text(
+                                    "${lift.title} · e1RM ${formatWeight(e1rm, 2)} ${record.unit.label}\n${dateText(record.date)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconAction(R.drawable.ic_edit, "Kaydı düzenle", { editing = record.id })
+                            IconAction(R.drawable.ic_delete, "Kaydı sil", { onDelete(lift, record) })
+                        }
                     }
-                    IconAction(R.drawable.ic_edit, "Kaydı düzenle", { editing = record.id })
-                    IconAction(R.drawable.ic_delete, "Kaydı sil", { onDelete(lift, record) })
                 }
             }
         }
@@ -142,7 +156,6 @@ private fun SetDialog(
     var picking by rememberSaveable { mutableStateOf(false) }
     val unit = record?.unit ?: data.unit
     val value = parseWeight(weight)?.takeIf { it > 0 }
-    val rpeIndex = RPE_STEPS.indexOf(rpe)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -151,23 +164,11 @@ private fun SetDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LiftSegments(chosen) { selected -> selected?.let { chosen = it } }
                 PressButton("Tarih: ${dateText(date)}", { picking = true }, Modifier.fillMaxWidth())
-                WeightField(weight, { weight = it }, "Ağırlık (${unit.label})", Modifier.fillMaxWidth())
-                Stepper(
-                    label = "Tekrar",
-                    value = "$reps",
-                    onMinus = { reps -= 1 },
-                    onPlus = { reps += 1 },
-                    canMinus = reps > REPS_RANGE.first,
-                    canPlus = reps < REPS_RANGE.last,
-                )
-                Stepper(
-                    label = "RPE",
-                    value = formatWeight(rpe),
-                    onMinus = { rpe = RPE_STEPS[rpeIndex - 1] },
-                    onPlus = { rpe = RPE_STEPS[rpeIndex + 1] },
-                    canMinus = rpeIndex > 0,
-                    canPlus = rpeIndex < RPE_STEPS.lastIndex,
-                )
+                Row(horizontalArrangement = WheelSpacing) {
+                    WeightWheel("Ağırlık (${unit.label})", weight, data.stepFor(unit), { weight = it }, Modifier.weight(1.4f))
+                    RepsWheel("Tekrar", reps, { reps = it }, Modifier.weight(1f))
+                    EffortWheel("RPE", rpe, rir = false, { rpe = it }, Modifier.weight(1f))
+                }
             }
         },
         confirmButton = {

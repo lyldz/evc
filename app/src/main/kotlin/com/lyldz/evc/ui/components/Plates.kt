@@ -40,10 +40,7 @@ import com.lyldz.evc.domain.formatWeight
 import com.lyldz.evc.domain.label
 import com.lyldz.evc.domain.plateColor
 import com.lyldz.evc.domain.plateThickness
-import com.lyldz.evc.ui.theme.EvcAnodizedDark
-import com.lyldz.evc.ui.theme.EvcBorderSteel
 import com.lyldz.evc.ui.theme.EvcMutedText
-import com.lyldz.evc.ui.theme.EvcSignalAmber
 import com.lyldz.evc.ui.theme.onColor
 import com.lyldz.evc.ui.theme.toColor
 import kotlin.math.abs
@@ -70,12 +67,30 @@ internal fun plateIndexAt(x: Float, start: Float, widths: List<Float>, gap: Floa
     return centers.indices.minBy { abs(x - centers[it]) }
 }
 
+/**
+ * Her plakaya ayrılan yatay pay (çizim genişliği + boşluk). İnce plaka en az [minSlot] yer alır ki
+ * parmakla tutulabilsin; sığmazsa pay herkes için aynı alt sınıra kadar küçülür. Plaka çizimi
+ * genişlemez, yalnız arası açılır; böylece kalınlık sırası bozulmaz.
+ */
+internal fun plateSlots(widths: List<Float>, gap: Float, minSlot: Float, available: Float): List<Float> {
+    val tight = widths.map { it + gap }
+    fun slots(floor: Float) = tight.map { maxOf(it, floor) }
+    if (slots(minSlot).sum() <= available) return slots(minSlot)
+    var low = 0f
+    var high = minSlot
+    repeat(24) {
+        val middle = (low + high) / 2
+        if (slots(middle).sum() <= available) low = middle else high = middle
+    }
+    return slots(low)
+}
+
 private class BarLayout(
     val shaft: Float,
     val stopper: Float,
-    val gap: Float,
     val clipWidth: Float,
     val widths: List<Float>,
+    val slots: List<Float>,
 ) {
     val start = shaft + stopper
 }
@@ -90,7 +105,9 @@ private fun Density.barLayout(width: Float, plates: List<Double>, setup: Setup):
     val gap = if (plates.isEmpty()) 2.dp.toPx() else minOf(2.dp.toPx(), available / plates.size / 4)
     // Çok plaka varsa hepsi aynı oranda daraltılır; kalınlık sırası bozulmaz.
     val scale = if (plates.isEmpty()) 1f else minOf(1f, (available - gap * plates.size) / natural.sum())
-    return BarLayout(shaft, stopper, gap, clipWidth, natural.map { it * scale })
+    val widths = natural.map { it * scale }
+    val slots = plateSlots(widths, gap, 24.dp.toPx(), available)
+    return BarLayout(shaft, stopper, clipWidth, widths, slots)
 }
 
 private fun List<PlateCount>.expanded(): List<Double> = flatMap { count -> List(count.count) { count.weight } }
@@ -105,6 +122,9 @@ fun BarbellCanvas(
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
+    val metal = MaterialTheme.colorScheme.onSurfaceVariant
+    val sleeve = MaterialTheme.colorScheme.outline
+    val accent = MaterialTheme.colorScheme.primary
     val current by rememberUpdatedState(perSide)
     val currentSetup by rememberUpdatedState(setup)
     val tap by rememberUpdatedState(onPlateTap)
@@ -112,7 +132,7 @@ fun BarbellCanvas(
         detectTapGestures { position ->
             val plates = current.expanded()
             val layout = barLayout(size.width.toFloat(), plates, currentSetup)
-            plateIndexAt(position.x, layout.start, layout.widths, layout.gap, 24.dp.toPx())
+            plateIndexAt(position.x, layout.start, layout.slots, 0f, 24.dp.toPx())
                 ?.let { tap(plates[it]) }
         }
     }
@@ -127,19 +147,20 @@ fun BarbellCanvas(
         val shaft = layout.shaft
         val stopper = layout.stopper
         val start = layout.start
-        val gap = layout.gap
         val clipWidth = layout.clipWidth
-        block(0f, shaft, 10.dp.toPx(), EvcMutedText, 2.dp.toPx())
-        block(shaft, stopper, 34.dp.toPx(), EvcMutedText, 3.dp.toPx())
-        block(start, size.width - start, 16.dp.toPx(), EvcBorderSteel, 4.dp.toPx())
+        block(0f, shaft, 10.dp.toPx(), metal, 2.dp.toPx())
+        block(shaft, stopper, 34.dp.toPx(), metal, 3.dp.toPx())
+        block(start, size.width - start, 16.dp.toPx(), sleeve, 4.dp.toPx())
 
-        var x = start + gap
+        var x = start
         plates.forEachIndexed { index, weight ->
             val plateWidth = layout.widths[index]
+            // Plaka payının ortasında durur.
+            val left = x + (layout.slots[index] - plateWidth) / 2
             val color = plateColor(weight, setup.unit)
             val height = size.height * color.heightFraction()
             val radius = CornerRadius(4.dp.toPx())
-            val topLeft = Offset(x, middle - height / 2)
+            val topLeft = Offset(left, middle - height / 2)
             drawRoundRect(color.toColor(), topLeft, Size(plateWidth, height), radius)
             drawRoundRect(EvcMutedText, topLeft, Size(plateWidth, height), radius, style = Stroke(1.dp.toPx()))
 
@@ -148,27 +169,28 @@ fun BarbellCanvas(
                 TextStyle(color = color.onColor(), fontSize = 9.sp, fontWeight = FontWeight.Bold),
             )
             if (text.size.height <= plateWidth + 2.dp.toPx() && text.size.width <= height) {
-                val center = Offset(x + plateWidth / 2, middle)
+                val center = Offset(left + plateWidth / 2, middle)
                 rotate(-90f, center) {
                     drawText(text, topLeft = center - Offset(text.size.width / 2f, text.size.height / 2f))
                 }
             }
-            x += plateWidth + gap
+            x += layout.slots[index]
         }
-        if (clipWidth > 0) block(x, clipWidth, 30.dp.toPx(), EvcSignalAmber, 3.dp.toPx())
+        if (clipWidth > 0) block(x, clipWidth, 30.dp.toPx(), accent, 3.dp.toPx())
     }
 }
 
 /** Küçük plaka diski: renkli yüz, iç halka ve göbek deliği. */
 @Composable
 fun PlateDisc(color: PlateColor, modifier: Modifier = Modifier) {
+    val hole = MaterialTheme.colorScheme.background
     Canvas(modifier.size(40.dp)) {
         val radius = size.minDimension / 2
         drawCircle(color.toColor(), radius)
         drawCircle(EvcMutedText, radius - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
         drawCircle(color.onColor().copy(alpha = 0.35f), radius * 0.62f, style = Stroke(1.5.dp.toPx()))
         drawCircle(EvcMutedText, radius * 0.28f)
-        drawCircle(EvcAnodizedDark, radius * 0.17f)
+        drawCircle(hole, radius * 0.17f)
     }
 }
 

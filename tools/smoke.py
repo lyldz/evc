@@ -40,7 +40,9 @@ def find(pattern):
 def swipe(up):
     top, bottom = HEIGHT * 35 // 100, HEIGHT * 70 // 100
     start, end = (bottom, top) if up else (top, bottom)
-    adb("shell", "input", "swipe", str(WIDTH // 2), str(start), str(WIDTH // 2), str(end), "400")
+    # Sol kenardan: ortadan kaydırmak sayı çarklarını döndürür.
+    x = str(WIDTH * 2 // 100)
+    adb("shell", "input", "swipe", x, str(start), x, str(end), "400")
     time.sleep(1)
 
 
@@ -78,6 +80,23 @@ def tap_first_plate():
     raise AssertionError("Bar çizimi yok")
 
 
+def page(forward):
+    """Üst sekmeler arasında yana kaydırır."""
+    left, right = str(WIDTH * 15 // 100), str(WIDTH * 85 // 100)
+    start, end = (right, left) if forward else (left, right)
+    y = str(HEIGHT * 60 // 100)  # alttaki "Geri al" bildiriminin üstü
+    adb("shell", "input", "swipe", start, y, end, y, "250")
+    time.sleep(1.5)
+
+
+def wheel(label):
+    """Çarkı bir adım yukarı sürükler (değer artar)."""
+    x, y = see(label, scroll=False)
+    density = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    adb("shell", "input", "swipe", str(x), str(y), str(x), str(y - int(70 * density)), "600")
+    time.sleep(1.5)
+
+
 def top():
     for _ in range(6):
         swipe(False)
@@ -109,23 +128,42 @@ subprocess.run(["mkdir", "-p", out], check=True)
 adb("install", "-r", apk)
 WIDTH, HEIGHT = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
 adb("logcat", "-c")
+adb("shell", "cmd", "uimode", "night", "yes")  # önce koyu tema
 try:
     launch()
     see(r"^v\d+\.\d+$", scroll=False)
     see(r"^123 kg$", scroll=False)  # 100 kg × 5 @ RPE 8, Epley, adım 1 kg
     shot("01-1rm")
 
-    tap(r"^Tekrar artır$")
+    tap(r"^Tekrar artır$", scroll=False)
     see(r"^119,\d kg$|^12\d(,\d)? kg$")
-    tap(r"^Tekrar azalt$")
+    tap(r"^Tekrar azalt$", scroll=False)
+    see(r"^123 kg$", scroll=False)
+    wheel(r"^Tekrar değeri$")  # sürükleyerek
+    see(r"^12[4-9] kg$|^13\d kg$", scroll=False)
+    for _ in range(4):
+        if find(r"^123 kg$"):
+            break
+        tap(r"^Tekrar azalt$", scroll=False)
+    see(r"^123 kg$", scroll=False)
+    top()
+    tap(r"^Geçmişe kaydet$")
+
+    page(True)  # yana kaydırarak "Hedef"
+    see(r"^Hedef set \(back-off\)$", scroll=False)
+    shot("02a-hedef-set")
+    page(True)
     see(r"^%90$")
     shot("02-yuzde-tablosu")
-    tap(r"^Geçmişe kaydet$")
+    tap(r"^Kayıtlar$", scroll=False)
     see(r"^100 kg × 5 @ RPE 8$")
     shot("03-hizli-kayit")
     tap(r"^Kaydı sil$")
     tap(r"^Geri al$", scroll=False)
     see(r"^100 kg × 5 @ RPE 8$")
+    top()
+    tap(r"^Sonuncuyu getir$")
+    see(r"^Tahmini 1RM$", scroll=False)  # 1RM sekmesine döner
 
     tap(r"^Geçmiş$", scroll=False)
     see(r"^Squat · e1RM 123 kg", scroll=False)
@@ -140,30 +178,38 @@ try:
     tap(r"^İstatistik$", scroll=False)
     see(r"^Kişisel rekorlar$", scroll=False)
     shot("03d-istatistik")
+    tap(r"^Hacim$", scroll=False)
     see(r"^Haftalık toplam hacim \(kg\)$")
     shot("03e-hacim")
-    tap(r"^1RM & RPE$", scroll=False)
+    tap(r"^Hesapla$", scroll=False)
 
+    tap(r"^Yüzde$", scroll=False)
     tap(r"^%90$")  # 123,33 × 0,9 = 111 kg Plaka sekmesine
     see(r"^Toplam: 111 kg$")
     see(r"^Tek Taraf: 1× 25 kg, 1× 20 kg, 1× 0,5 kg$")
     shot("04-plaka")
     tap(r"^\+10$")
     see(r"^Toplam: 121 kg$")
+    tap(r"^Isınma$", scroll=False)
     see(r"^%80 · ")
     shot("05-isinma")
+    tap(r"^Hedef$", scroll=False)
     top()
     tap_first_plate()  # çizimdeki 25 kg
     see(r"^Toplam: 71 kg$")
     see(r"^Her iki tarafa ekle$")
     shot("05b-plaka-cikarildi")
     top()
-    tap(r"^Hedef$")
-    tap(r"^Tersine$")
+    tap(r"^1× 0,5 ✕$")  # ince plaka düğmesi
+    see(r"^Toplam: 70 kg$")
+    top()
+    tap(r"^Hedef$", scroll=False)
+    see(r"^Toplam: 121 kg$")
+    tap(r"^Tersine$", scroll=False)
     see(r"^Her iki tarafa ekle$")
     shot("06-tersine")
-    tap(r"^Hedef$")
 
+    tap(r"^Ekipman$", scroll=False)
     tap(r"^Plaka envanteri$")
     see(r"^Plaka envanteri \(çift\)", scroll=False)
     shot("07-envanter")
@@ -173,16 +219,17 @@ try:
     tap(r"^Salonum$", scroll=False)  # üst çubuk
     see(r"^Birim: kg$")
     shot("08-salonum")
+    tap(r"^Plakalar$", scroll=False)
     see(r"^Plaka ağırlığı ekle$")
     shot("09-salonum-plakalar")
     tap(r"^Plaka ağırlığı ekle$")
-    type_into(r"^Ağırlık \(kg\)$", "0.25")
+    type_into(r"^Ağırlık \(kg\) değeri$", "0.25")
     shot("09b-plaka-ekle")
     tap(r"^Tamam$", scroll=False)
     tap(r"^0,25 kg plakasını sil$")
     tap(r"^Geri al$", scroll=False)
     see(r"^0,25 kg$")
-    top()
+    tap(r"^Kurulum$", scroll=False)
     tap(r"^\+ Yeni kurulum$", scroll=False)
     type_into(r"^Ad$", "Ev")
     tap(r"^Tamam$", scroll=False)
@@ -196,12 +243,13 @@ try:
     tap(r"^Ayarlar$", scroll=False)
     see(r"^5 tekrar: %")
     shot("10-ayarlar")
+    tap(r"^Güncelleme$", scroll=False)
     tap(r"^Şimdi kontrol et$")
     see(r"^Güncelsin\.$|^Yeni sürüm var\.$")
     shot("11-guncelleme")
-    tap(r"^Geri$", scroll=False)
 
     tap(r"^lb$", scroll=False)
+    tap(r"^Plaka$", scroll=False)
     see(r"^Toplam: \d+(,\d+)? lb$")
     shot("12-lb")
 
@@ -211,12 +259,29 @@ try:
     launch()
     see(r"^Ağırlık \(lb\)$", scroll=False)
     tap(r"^kg$", scroll=False)
+    tap(r"^Kayıtlar$", scroll=False)
     see(r"^100 kg × 5 @ RPE 8$")
     shot("13-yeniden-acilis")
+    tap(r"^1RM$", scroll=False)
     top()
-    type_into(r"^Ağırlık \(kg\)$", "142.5")
+    type_into(r"^Ağırlık \(kg\) değeri$", "142.5")  # çarkın ortasına dokunup yazma
     see(r"^176 kg$")
     shot("14-klavye")
+    adb("shell", "input", "keyevent", "BACK")
+    time.sleep(1.5)
+
+    # Açık tema telefonu izler.
+    adb("shell", "cmd", "uimode", "night", "no")
+    time.sleep(2)
+    launch()
+    see(r"^176 kg$")
+    shot("15-acik-1rm")
+    tap(r"^Plaka$", scroll=False)
+    see(r"^Toplam: ")
+    shot("16-acik-plaka")
+    tap(r"^İstatistik$", scroll=False)
+    see(r"^Kişisel rekorlar$", scroll=False)
+    shot("17-acik-istatistik")
 finally:
     log = adb("logcat", "-d", "-v", "brief")
     with open(f"{out}/logcat.txt", "w", encoding="utf-8") as file:

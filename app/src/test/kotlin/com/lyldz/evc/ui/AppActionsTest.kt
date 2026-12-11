@@ -6,6 +6,8 @@ import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.PlateCount
 import com.lyldz.evc.domain.WeightUnit
 import com.lyldz.evc.ui.components.plateIndexAt
+import com.lyldz.evc.ui.components.plateSlots
+import com.lyldz.evc.ui.components.weightWheel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -148,6 +150,30 @@ class AppActionsTest {
         assertNull(at(60f))
         assertNull(at(-1f))
         assertNull(plateIndexAt(10f, 0f, emptyList(), 2f, 24f))
+    }
+
+    @Test
+    fun `ince plakalar dokunma payi alir ve cizim genisligi degismez`() {
+        // Yer bol: ince plakaların payı 24'e çıkar, kalın plaka kendi genişliğinde kalır.
+        assertEquals(listOf(36f, 24f, 24f), plateSlots(listOf(34f, 11f, 9f), 2f, 24f, 200f))
+        // Yer dar: ortak alt sınır küçülür, toplam sığar, sıra korunur.
+        val tight = plateSlots(listOf(34f, 11f, 9f), 2f, 24f, 70f)
+        assertEquals(36f, tight[0], 0.01f)
+        assertEquals(17f, tight[1], 0.01f)
+        assertEquals(17f, tight[2], 0.01f)
+    }
+
+    @Test
+    fun `agirlik carki yuvarlama adimini izler`() {
+        val (values, at) = weightWheel(100.0, 2.5)
+        assertEquals(100.0, values[at], 0.0)
+        assertEquals(97.5, values[at - 1], 0.0)
+        assertEquals(102.5, values[at + 1], 0.0)
+        // Elle yazılan ara değer kaybolmaz.
+        val (typed, index) = weightWheel(142.5, 1.0)
+        assertEquals(listOf(142.0, 142.5, 143.0), typed.subList(index - 1, index + 2))
+        assertEquals(0, weightWheel(null, 1.0).second)
+        assertEquals(2000.0, weightWheel(2000.0, 1.5).first.last(), 0.0)
     }
 
     @Test

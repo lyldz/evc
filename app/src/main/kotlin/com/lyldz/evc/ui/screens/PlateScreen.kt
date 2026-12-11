@@ -1,12 +1,13 @@
 package com.lyldz.evc.ui.screens
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,9 +18,18 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import com.lyldz.evc.ui.PlateView
+import com.lyldz.evc.ui.components.PageColumn
+import com.lyldz.evc.ui.components.TabbedPages
+import com.lyldz.evc.ui.components.WeightWheel
+import com.lyldz.evc.ui.components.animatedWeight
+import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,12 +55,9 @@ import com.lyldz.evc.ui.components.PressButton
 import com.lyldz.evc.ui.components.PressSurface
 import com.lyldz.evc.ui.components.SectionCard
 import com.lyldz.evc.ui.components.SectionTitle
-import com.lyldz.evc.ui.components.TextSegments
-import com.lyldz.evc.ui.components.WeightField
 import com.lyldz.evc.ui.enterReverse
 import com.lyldz.evc.ui.plateView
 import com.lyldz.evc.ui.removeLoadedPlate
-import com.lyldz.evc.ui.removeReversePlate
 import com.lyldz.evc.ui.stepTarget
 import com.lyldz.evc.ui.theme.onColor
 import com.lyldz.evc.ui.theme.toColor
@@ -92,121 +99,182 @@ fun ChipRow(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private val PAGES = listOf("Hedef", "Tersine", "Ekipman", "Isınma")
+private const val REVERSE_PAGE = 1
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlateScreen(
     data: AppData,
     update: (AppData.() -> AppData) -> Unit,
     onOpenGym: () -> Unit,
 ) {
-    val view = remember(data) { plateView(data) }
     val setup = data.gym.active
-    val unit = data.unit.label
-    val focus = LocalFocusManager.current
     var inventoryOpen by rememberSaveable { mutableStateOf(false) }
     fun updateSetup(change: Setup.() -> Setup) = update { copy(gym = gym.update(gym.active.change())) }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        TextSegments(
-            options = listOf("Hedef", "Tersine"),
-            selected = if (data.reverse) 1 else 0,
-            onSelect = {
-                focus.clearFocus()
-                update { if (it == 1) enterReverse() else copy(reverse = false) }
-            },
-        )
+    val pager = rememberPagerState(initialPage = if (data.reverse) REVERSE_PAGE else 0) { PAGES.size }
+    // Hedef/Tersine sekmesi modu belirler; Ekipman ve Isınma son modu gösterir.
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+            if (page == 0) update { copy(reverse = false) }
+            if (page == REVERSE_PAGE) update { enterReverse() }
+        }
+    }
+    // Mod başka yoldan değişince (çizimden plaka çıkarma, "Hedef yap") sekme de geçer.
+    LaunchedEffect(data.reverse) {
+        val wanted = if (data.reverse) REVERSE_PAGE else 0
+        if (pager.currentPage <= REVERSE_PAGE && pager.currentPage != wanted) pager.animateScrollToPage(wanted)
+    }
 
-        if (!data.reverse) {
-            SectionCard {
-                WeightField(
-                    value = data.plateTarget,
-                    onChange = { update { withPlateTarget(it) } },
-                    label = "Hedef ağırlık ($unit)",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    targetSteps(data.increment).forEach { step ->
-                        PressButton(
-                            (if (step > 0) "+" else "−") + formatWeight(kotlin.math.abs(step)),
-                            onClick = { focus.clearFocus(); update { stepTarget(step) } },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+    TabbedPages(PAGES, state = pager) { page ->
+        when (page) {
+            0 -> TargetPage(data, update)
+            REVERSE_PAGE -> ReversePage(data, update)
+            2 -> EquipmentPage(data, ::updateSetup, { inventoryOpen = true }, onOpenGym)
+            else -> WarmupPage(data)
+        }
+    }
+
+    if (inventoryOpen) {
+        ModalBottomSheet(onDismissRequest = { inventoryOpen = false }) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                SectionTitle("Plaka envanteri (çift) · ${setup.name}", Modifier.padding(bottom = 8.dp))
+                setup.plates.forEach { plate ->
+                    PlateRow(setup, plate, onPairs = { updateSetup { setPairs(plate.weight, it) } })
                 }
             }
         }
+    }
+}
 
+/** Toplam ağırlık, bar çizimi ve dokunarak çıkarma. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LoadCard(data: AppData, view: PlateView, onRemove: (Double) -> Unit) {
+    val unit = data.unit.label
+    val focus = LocalFocusManager.current
+    SectionCard {
+        Text(
+            "Toplam: ${animatedWeight(view.total)} $unit",
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        val summary = sideSummary(view.perSide, data.unit)
+        BarbellCanvas(
+            data.gym.active,
+            view.perSide,
+            "Bar çizimi. $summary",
+            onPlateTap = { focus.clearFocus(); onRemove(it) },
+        )
+        Text(summary, style = MaterialTheme.typography.titleMedium)
+        if (view.perSide.isNotEmpty()) {
+            // İnce plakalar için büyük dokunma hedefi: çizimle aynı sırada.
+            Note("Çıkarmak için plakaya ya da düğmesine dokun.")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                view.perSide.forEach {
+                    PressButton(
+                        "${it.count}× ${formatWeight(it.weight)} ✕",
+                        onClick = { focus.clearFocus(); onRemove(it.weight) },
+                        modifier = Modifier.widthIn(min = 80.dp),
+                    )
+                }
+            }
+        }
+        if (view.shortfall > 0) {
+            Text("Eksik: ${formatWeight(view.shortfall)} $unit", color = MaterialTheme.colorScheme.error)
+        }
+        if (view.belowBar) {
+            Text("Hedef boş bar ve klipsten hafif.", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun TargetPage(data: AppData, update: (AppData.() -> AppData) -> Unit) {
+    // Sayfa kayarken de doğru görünsün diye mod burada sabitlenir.
+    val view = remember(data) { plateView(data.copy(reverse = false)) }
+    val focus = LocalFocusManager.current
+    PageColumn {
+        SectionCard {
+            WeightWheel(
+                "Hedef ağırlık (${data.unit.label})",
+                data.plateTarget,
+                data.increment,
+                { update { withPlateTarget(it) } },
+                Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                targetSteps(data.increment).forEach { step ->
+                    PressButton(
+                        (if (step > 0) "+" else "−") + formatWeight(kotlin.math.abs(step)),
+                        onClick = { focus.clearFocus(); update { stepTarget(step) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        LoadCard(data, view) { update { removeLoadedPlate(it) } }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReversePage(data: AppData, update: (AppData.() -> AppData) -> Unit) {
+    val view = remember(data) { plateView(data.enterReverse()) }
+    PageColumn {
+        LoadCard(data, view) { update { removeLoadedPlate(it) } }
+        SectionCard {
+            SectionTitle("Her iki tarafa ekle")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                data.gym.active.plates.filter { it.pairs > 0 }.forEach { plate ->
+                    val loaded = view.perSide.firstOrNull { it.weight == plate.weight }?.count ?: 0
+                    val color = plateColor(plate.weight, data.unit)
+                    PressSurface(
+                        onClick = { update { enterReverse().addReversePlate(plate.weight) } },
+                        // Beyaz plaka açık temada kartta kaybolmasın.
+                        modifier = Modifier
+                            .height(52.dp)
+                            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(12.dp)),
+                        enabled = loaded < plate.pairs,
+                        color = color.toColor(),
+                        contentColor = color.onColor(),
+                    ) {
+                        Text("+${formatWeight(plate.weight)}", Modifier.padding(horizontal = 14.dp), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PressButton("Temizle", { update { enterReverse().clearReverse() } }, Modifier.weight(1f))
+                PressButton("Hedef yap", { update { useReverseAsTarget() } }, Modifier.weight(1f), primary = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EquipmentPage(
+    data: AppData,
+    updateSetup: (Setup.() -> Setup) -> Unit,
+    onOpenInventory: () -> Unit,
+    onOpenGym: () -> Unit,
+) {
+    val setup = data.gym.active
+    val view = remember(data) { plateView(data) }
+    PageColumn {
         SectionCard {
             Text(
-                "Toplam: ${formatWeight(view.total)} $unit",
-                style = MaterialTheme.typography.headlineMedium,
+                "Toplam: ${formatWeight(view.total)} ${data.unit.label}",
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
             )
-            val summary = sideSummary(view.perSide, data.unit)
-            BarbellCanvas(
-                setup,
-                view.perSide,
-                "Bar çizimi. $summary",
-                onPlateTap = { focus.clearFocus(); update { removeLoadedPlate(it) } },
-            )
-            Text(summary, style = MaterialTheme.typography.titleMedium)
-            if (view.perSide.isNotEmpty()) Note("Çıkarmak için çizimdeki plakaya dokun.")
-            if (view.shortfall > 0) {
-                Text("Eksik: ${formatWeight(view.shortfall)} $unit", color = MaterialTheme.colorScheme.error)
-            }
-            if (view.belowBar) {
-                Text("Hedef boş bar ve klipsten hafif.", color = MaterialTheme.colorScheme.error)
-            }
-        }
-
-        if (data.reverse) {
-            SectionCard {
-                SectionTitle("Her iki tarafa ekle")
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    setup.plates.filter { it.pairs > 0 }.forEach { plate ->
-                        val loaded = view.perSide.firstOrNull { it.weight == plate.weight }?.count ?: 0
-                        val color = plateColor(plate.weight, data.unit)
-                        PressSurface(
-                            onClick = { update { addReversePlate(plate.weight) } },
-                            modifier = Modifier.height(52.dp),
-                            enabled = loaded < plate.pairs,
-                            color = color.toColor(),
-                            contentColor = color.onColor(),
-                        ) {
-                            Text("+${formatWeight(plate.weight)}", Modifier.padding(horizontal = 14.dp), fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                if (view.perSide.isNotEmpty()) {
-                    SectionTitle("Takılı (çıkarmak için dokun)")
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        view.perSide.forEach {
-                            PressButton(
-                                "${it.count}× ${formatWeight(it.weight)} ✕",
-                                onClick = { update { removeReversePlate(it.weight) } },
-                            )
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PressButton("Temizle", { update { clearReverse() } }, Modifier.weight(1f))
-                    PressButton("Hedef yap", { update { useReverseAsTarget() } }, Modifier.weight(1f), primary = true)
-                }
-            }
-        }
-
-        SectionCard {
-            SectionTitle("${setup.name} · bar ($unit)")
+            SectionTitle("${setup.name} · bar (${data.unit.label})")
             ChipRow {
                 setup.bars.forEach { bar ->
                     Chip(
@@ -223,44 +291,34 @@ fun PlateScreen(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PressButton("Plaka envanteri", { inventoryOpen = true }, Modifier.weight(1f))
+                PressButton("Plaka envanteri", onOpenInventory, Modifier.weight(1f))
                 PressButton("Salonum", onOpenGym, Modifier.weight(1f))
             }
         }
-
-        if (view.warmups.isNotEmpty()) {
-            SectionCard {
-                SectionTitle("Isınma")
-                view.warmups.forEach { warmup ->
-                    Column {
-                        Text(
-                            "%${warmup.percent} · ${formatWeight(warmup.load.total)} $unit",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            if (warmup.load.perSide.isEmpty()) "Boş bar" else sideSummary(warmup.load.perSide, data.unit),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
     }
+}
 
-    if (inventoryOpen) {
-        ModalBottomSheet(
-            onDismissRequest = { inventoryOpen = false },
-            // Uygulama hep koyu; sistem açık temadayken çubuklar beyazlamasın.
-            properties = ModalBottomSheetProperties(
-                isAppearanceLightStatusBars = false,
-                isAppearanceLightNavigationBars = false,
-            ),
-        ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-                SectionTitle("Plaka envanteri (çift) · ${setup.name}", Modifier.padding(bottom = 8.dp))
-                setup.plates.forEach { plate ->
-                    PlateRow(setup, plate, onPairs = { updateSetup { setPairs(plate.weight, it) } })
+@Composable
+private fun WarmupPage(data: AppData) {
+    val view = remember(data) { plateView(data) }
+    val unit = data.unit.label
+    PageColumn {
+        SectionCard {
+            SectionTitle("Isınma")
+            if (view.warmups.isEmpty()) {
+                Text("Boş bardan ağır bir hedef girin.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            view.warmups.forEach { warmup ->
+                Column {
+                    Text(
+                        "%${warmup.percent} · ${formatWeight(warmup.load.total)} $unit",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        if (warmup.load.perSide.isEmpty()) "Boş bar" else sideSummary(warmup.load.perSide, data.unit),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

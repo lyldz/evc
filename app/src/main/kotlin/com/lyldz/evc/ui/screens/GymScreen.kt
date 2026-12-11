@@ -1,13 +1,8 @@
 package com.lyldz.evc.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.lyldz.evc.R
 import com.lyldz.evc.data.AppData
 import com.lyldz.evc.domain.Gym
@@ -29,7 +23,9 @@ import com.lyldz.evc.domain.label
 import com.lyldz.evc.ui.components.IconAction
 import com.lyldz.evc.ui.components.NameDialog
 import com.lyldz.evc.ui.components.NumberDialog
+import com.lyldz.evc.ui.components.PageColumn
 import com.lyldz.evc.ui.components.PlateRow
+import com.lyldz.evc.ui.components.TabbedPages
 import com.lyldz.evc.ui.components.PressButton
 import com.lyldz.evc.ui.components.SectionCard
 import com.lyldz.evc.ui.components.SectionTitle
@@ -81,16 +77,14 @@ fun GymScreen(
         )
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        ChipRow {
+    TabbedPages(listOf("Kurulum", "Bar & klips", "Plakalar")) { page ->
+        PageColumn {
+        if (page == 0) ChipRow {
             gym.setups.forEach { Chip(it.name, it.id == setup.id) { updateGym { select(it.id) } } }
             Chip("+ Yeni kurulum", false) { dialog = GymDialog.NEW }
         }
 
-        SectionCard {
+        if (page == 0) SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(setup.name, style = MaterialTheme.typography.titleLarge)
@@ -106,7 +100,7 @@ fun GymScreen(
             }
         }
 
-        SectionCard {
+        if (page == 1) SectionCard {
             SectionTitle("Bar ($unit)")
             ChipRow {
                 setup.bars.forEach { bar ->
@@ -129,7 +123,7 @@ fun GymScreen(
             }
         }
 
-        SectionCard {
+        if (page == 2) SectionCard {
             SectionTitle("Plakalar (çift sayısı)")
             val standard = Setup.olympic("", "", setup.unit).plates.map { it.weight }
             setup.plates.forEach { plate ->
@@ -141,6 +135,7 @@ fun GymScreen(
                 )
             }
             PressButton("Plaka ağırlığı ekle", { dialog = GymDialog.PLATE }, Modifier.fillMaxWidth(), primary = true)
+        }
         }
     }
 
@@ -175,12 +170,14 @@ fun GymScreen(
         GymDialog.BAR -> NumberDialog(
             title = "Özel bar",
             label = "Bar ağırlığı ($unit)",
+            step = data.stepFor(setup.unit),
             onConfirm = { updateSetup { addBar(it) }; close() },
             onDismiss = close,
         )
         GymDialog.CLIP -> NumberDialog(
             title = "Klips ağırlığı",
             label = "İki klips toplamı ($unit)",
+            step = data.stepFor(setup.unit),
             onConfirm = { updateSetup { withClip(it) }; close() },
             onDismiss = close,
             allowZero = true,
@@ -188,6 +185,7 @@ fun GymScreen(
         GymDialog.PLATE -> NumberDialog(
             title = "Plaka ağırlığı ekle",
             label = "Ağırlık ($unit)",
+            step = data.stepFor(setup.unit),
             onConfirm = { updateSetup { addPlate(it) }; close() },
             onDismiss = close,
         )

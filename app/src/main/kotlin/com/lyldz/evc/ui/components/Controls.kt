@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,40 +26,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.lyldz.evc.ui.theme.EvcAnodizedDark
+import com.lyldz.evc.domain.formatWeight
 import com.lyldz.evc.ui.theme.Motion
 
 val CardShape = RoundedCornerShape(16.dp)
@@ -170,7 +159,7 @@ fun SlidingSegments(
         modifier = modifier
             .height(height)
             .clip(ControlShape)
-            .background(EvcAnodizedDark)
+            .background(MaterialTheme.colorScheme.background)
             .border(1.dp, MaterialTheme.colorScheme.outline, ControlShape),
     ) {
         val segment = maxWidth / count
@@ -216,30 +205,6 @@ fun TextSegments(
     }
 }
 
-/** Etiket · − değer + */
-@Composable
-fun Stepper(
-    label: String,
-    value: String,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-    modifier: Modifier = Modifier,
-    canMinus: Boolean = true,
-    canPlus: Boolean = true,
-) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        StepButton("−", "$label azalt", onMinus, canMinus)
-        Text(
-            value,
-            modifier = Modifier.width(76.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleLarge,
-        )
-        StepButton("+", "$label artır", onPlus, canPlus)
-    }
-}
-
 @Composable
 fun StepButton(symbol: String, description: String, onClick: () -> Unit, enabled: Boolean = true) {
     PressSurface(
@@ -258,38 +223,6 @@ fun IconAction(@DrawableRes icon: Int, description: String, onClick: () -> Unit,
     }
 }
 
-private val DECIMAL_INPUT = Regex("""\d{0,4}([.,]\d{0,3})?""")
-
-/** Ondalık ağırlık girişi; her tuşta bildirir. */
-@Composable
-fun WeightField(
-    value: String,
-    onChange: (String) -> Unit,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    val focus = LocalFocusManager.current
-    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    LaunchedEffect(value) {
-        if (value != field.text) field = TextFieldValue(value, TextRange(value.length))
-    }
-    OutlinedTextField(
-        value = field,
-        onValueChange = {
-            if (DECIMAL_INPUT.matches(it.text)) {
-                field = it
-                if (it.text != value) onChange(it.text)
-            }
-        },
-        label = { Text(label) },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-        modifier = modifier,
-    )
-}
-
 /** Ağırlık satırı: dokununca (ör. Plaka sekmesine) aktarılır. */
 @Composable
 fun TapRow(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -300,4 +233,12 @@ fun TapRow(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composa
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 12.dp),
     ) { content() }
+}
+
+/** Sayı eski değerden yenisine sayarak geçer (≈600 ms). */
+@Composable
+fun animatedWeight(target: Double): String {
+    val shown by animateFloatAsState(target.toFloat(), tween(600), label = "number")
+    val settled = shown == target.toFloat()
+    return formatWeight(if (settled) target else shown.toDouble(), if (settled) 3 else 1)
 }

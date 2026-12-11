@@ -7,20 +7,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import com.lyldz.evc.ui.components.PageColumn
+import com.lyldz.evc.ui.components.TabbedPages
+import com.lyldz.evc.ui.theme.Motion
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -62,11 +67,9 @@ fun StatsScreen(data: AppData) {
     val unit = data.unit.label
     fun rounded(weight: Double) = formatWeight(roundToIncrement(weight, data.increment), 2)
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SectionCard {
+    TabbedPages(listOf("Rekorlar", "e1RM", "Hacim")) { page ->
+        PageColumn {
+            if (page == 0) SectionCard {
             SectionTitle("Kişisel rekorlar")
             Lift.entries.forEach { each ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -80,7 +83,11 @@ fun StatsScreen(data: AppData) {
                             val top = bests.oneRepMax
                             val heavy = bests.heaviest
                             val e1rm = roundToIncrement(top.oneRepMax, data.stepFor(top.unit))
-                            Note("En iyi e1RM: ${formatWeight(e1rm, 2)} ${top.unit.label}")
+                            Text(
+                                "En iyi e1RM: ${formatWeight(e1rm, 2)} ${top.unit.label}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                             Note("En ağır set: ${formatWeight(heavy.weight)} ${heavy.unit.label} × ${heavy.reps}")
                         }
                     }
@@ -88,7 +95,7 @@ fun StatsScreen(data: AppData) {
             }
         }
 
-        SectionCard {
+        if (page == 1) SectionCard {
             SectionTitle("e1RM zaman grafiği ($unit)")
             LiftSegments(lift) { selected -> selected?.let { lift = it } }
             val series = oneRepMaxSeries(data.history.of(lift), data.unit, zone)
@@ -108,7 +115,7 @@ fun StatsScreen(data: AppData) {
             }
         }
 
-        SectionCard {
+        if (page == 2) SectionCard {
             SectionTitle("Haftalık toplam hacim ($unit)")
             val records = data.history.entries().map { it.second }
             val weeks = weeklyVolume(records, data.unit, LocalDate.now(zone), zone)
@@ -118,10 +125,18 @@ fun StatsScreen(data: AppData) {
                     Text(WEEK.format(week.weekStart), Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall)
                     Box(Modifier.weight(1f).height(14.dp)) {
                         if (week.volume > 0) {
+                            var filled by remember { mutableStateOf(false) }
+                            LaunchedEffect(Unit) { filled = true }
+                            val share = (week.volume / most).toFloat()
+                            val scale by animateFloatAsState(if (filled) 1f else 0f, Motion.medium(), label = "bar")
                             Box(
                                 Modifier
-                                    .fillMaxWidth((week.volume / most).toFloat())
+                                    .fillMaxWidth(share)
                                     .fillMaxHeight()
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    }
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(MaterialTheme.colorScheme.primary),
                             )
@@ -135,6 +150,7 @@ fun StatsScreen(data: AppData) {
                 }
             }
             Note("Ağırlık × tekrar toplamı; tarihler haftanın pazartesisi.")
+        }
         }
     }
 }
