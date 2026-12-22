@@ -39,10 +39,15 @@ import androidx.compose.ui.unit.dp
 import com.lyldz.evc.data.AppData
 import com.lyldz.evc.domain.DayBest
 import com.lyldz.evc.domain.Lift
+import com.lyldz.evc.domain.WeightUnit
+import com.lyldz.evc.domain.ageAdjustedRelativeStrength
+import com.lyldz.evc.domain.ageFromBirthYear
+import com.lyldz.evc.domain.convertWeight
 import com.lyldz.evc.domain.formatWeight
 import com.lyldz.evc.domain.label
 import com.lyldz.evc.domain.oneRepMaxSeries
 import com.lyldz.evc.domain.personalBests
+import com.lyldz.evc.domain.relativeStrength
 import com.lyldz.evc.domain.roundToIncrement
 import com.lyldz.evc.domain.weeklyVolume
 import com.lyldz.evc.ui.components.LiftSegments
@@ -65,7 +70,7 @@ fun StatsScreen(data: AppData, update: (AppData.() -> AppData) -> Unit) {
     val unit = data.unit.label
     fun rounded(weight: Double) = formatWeight(roundToIncrement(weight, data.increment), 2)
 
-    TabbedPages(listOf("Rekorlar", "e1RM", "Hacim")) { page ->
+    TabbedPages(listOf("Rekorlar", "e1RM", "Hacim", "Görece Güç")) { page ->
         PageColumn {
             if (page == 0) SectionCard {
             SectionTitle("Kişisel rekorlar")
@@ -148,6 +153,53 @@ fun StatsScreen(data: AppData, update: (AppData.() -> AppData) -> Unit) {
                 }
             }
             Note("Ağırlık × tekrar toplamı; tarihler haftanın pazartesisi.")
+        }
+
+        if (page == 3) SectionCard {
+            SectionTitle("Görece güç")
+            val bodyWeightKg = data.bodyWeightKg
+            val age = data.birthYear?.let { ageFromBirthYear(it, LocalDate.now(zone).year) }
+            if (bodyWeightKg == null) {
+                Note("Vücut ağırlığı Ayarlar'dan girilmedi.")
+            } else if (age == null) {
+                Note("Doğum yılı Ayarlar'dan girilmedi ya da geçersiz.")
+            } else {
+                Text(
+                    "Vücut ağırlığı: ${formatWeight(convertWeight(bodyWeightKg, WeightUnit.KG, data.unit), 1)} $unit · Yaş: $age",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Note("Oran = en iyi e1RM ÷ vücut ağırlığı. Yaş düzeltmesi 18-29 yaş referansına göre tahminidir; resmi standart değildir.")
+                Lift.entries.forEach { each ->
+                    val bests = personalBests(data.history.of(each))
+                    Row(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(each.icon), contentDescription = null, modifier = Modifier.size(32.dp))
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(each.title, fontWeight = FontWeight.SemiBold)
+                            if (bests == null) {
+                                Note("Kayıt yok")
+                            } else {
+                                val bestKg = convertWeight(bests.oneRepMax.oneRepMax, bests.oneRepMax.unit, WeightUnit.KG)
+                                val ratio = relativeStrength(bestKg, bodyWeightKg) ?: 0.0
+                                val adjusted = ageAdjustedRelativeStrength(ratio, age) ?: ratio
+                                Text(
+                                    "En iyi e1RM: ${rounded(convertWeight(bestKg, WeightUnit.KG, data.unit))} $unit",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    "Görece güç: ${formatWeight(ratio, 2)}× · Yaş düzeltmeli: ${formatWeight(adjusted, 2)}×",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
         }
     }

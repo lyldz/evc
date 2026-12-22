@@ -3,8 +3,12 @@ package com.lyldz.evc.data
 import com.lyldz.evc.domain.Formula
 import com.lyldz.evc.domain.Gym
 import com.lyldz.evc.domain.History
+import com.lyldz.evc.domain.MAX_BIRTH_YEAR
+import com.lyldz.evc.domain.MAX_BODY_WEIGHT_KG
 import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.LiftRecord
+import com.lyldz.evc.domain.MIN_BIRTH_YEAR
+import com.lyldz.evc.domain.MIN_BODY_WEIGHT_KG
 import com.lyldz.evc.domain.MAX_PAIRS
 import com.lyldz.evc.domain.MAX_WEIGHT
 import com.lyldz.evc.domain.Plate
@@ -38,6 +42,8 @@ object AppDataCodec {
         .put("targetReps", data.targetReps)
         .put("targetRpe", data.targetRpe)
         .put("plateTargets", byUnit(data.plateTargets) { it })
+        .put("bodyWeightKg", data.bodyWeightKg)
+        .put("birthYear", data.birthYear)
         .put("reverse", data.reverse)
         .put("reverseSides", byUnit(data.reverseSides) { side ->
             array(side) { JSONObject().put("w", it.weight).put("n", it.count) }
@@ -76,6 +82,14 @@ object AppDataCodec {
             targetRpe = rpe("targetRpe", default.targetRpe),
             plateTargets = default.plateTargets +
                 read(emptyMap()) { unitMap(root.getJSONObject("plateTargets"), JSONObject::getString) },
+            bodyWeightKg = read<Double?>(null) {
+                root.getDouble("bodyWeightKg").takeIf {
+                    it.isFinite() && it in MIN_BODY_WEIGHT_KG..MAX_BODY_WEIGHT_KG
+                }
+            },
+            birthYear = read<Int?>(null) {
+                root.getInt("birthYear").takeIf { it in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR }
+            },
             reverse = root.optBoolean("reverse", default.reverse),
             reverseSides = read(default.reverseSides) {
                 unitMap(root.getJSONObject("reverseSides")) { o, key ->

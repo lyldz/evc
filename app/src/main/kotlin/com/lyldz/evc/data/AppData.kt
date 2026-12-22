@@ -32,6 +32,9 @@ data class AppData(
     val targetReps: Int = 3,
     val targetRpe: Double = 8.0,
     val plateTargets: Map<WeightUnit, String> = DEFAULT_WEIGHTS,
+    /** Görece güç hesabı için profil bilgileri (kg ve doğum yılı). */
+    val bodyWeightKg: Double? = null,
+    val birthYear: Int? = null,
     val reverse: Boolean = false,
     val reverseSides: Map<WeightUnit, List<PlateCount>> = emptyMap(),
     val updateCheck: Boolean = true,

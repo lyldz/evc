@@ -11,6 +11,7 @@ import com.lyldz.evc.domain.ReleaseAsset
 import com.lyldz.evc.domain.Update
 import com.lyldz.evc.domain.WeightUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AppDataCodecTest {
@@ -33,6 +34,8 @@ class AppDataCodecTest {
             targetReps = 2,
             targetRpe = 9.5,
             plateTargets = mapOf(WeightUnit.KG to "60", WeightUnit.LB to "315"),
+            bodyWeightKg = 82.5,
+            birthYear = 1995,
             reverse = true,
             reverseSides = mapOf(WeightUnit.KG to listOf(PlateCount(25.0, 2), PlateCount(1.25, 1))),
             updateCheck = false,
@@ -77,6 +80,26 @@ class AppDataCodecTest {
         val data = AppDataCodec.decode(json)
         assertEquals(1.0, data.increments.getValue(WeightUnit.KG), 0.0)
         assertEquals(2.5, data.increments.getValue(WeightUnit.LB), 0.0)
+    }
+
+    @Test
+    fun `gecersiz profil bilgileri yok sayilir`() {
+        val json = org.json.JSONObject()
+            .put("schema", 2)
+            .put("bodyWeightKg", 5.0)
+            .put("birthYear", 1800)
+            .toString()
+        val data = AppDataCodec.decode(json)
+        assertNull(data.bodyWeightKg)
+        assertNull(data.birthYear)
+    }
+
+    @Test
+    fun `eski kayitta profil alanlari yoksa null kalir`() {
+        val json = org.json.JSONObject().put("schema", 2).toString()
+        val data = AppDataCodec.decode(json)
+        assertNull(data.bodyWeightKg)
+        assertNull(data.birthYear)
     }
 
     @Test
