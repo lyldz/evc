@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.lyldz.evc.data.AppData
 import com.lyldz.evc.domain.DayBest
 import com.lyldz.evc.domain.Lift
+import com.lyldz.evc.domain.StrengthLift
 import com.lyldz.evc.domain.WeightUnit
 import com.lyldz.evc.domain.ageAdjustedRelativeStrength
 import com.lyldz.evc.domain.ageFromBirthYear
@@ -49,6 +50,8 @@ import com.lyldz.evc.domain.oneRepMaxSeries
 import com.lyldz.evc.domain.personalBests
 import com.lyldz.evc.domain.relativeStrength
 import com.lyldz.evc.domain.roundToIncrement
+import com.lyldz.evc.domain.strengthLevel
+import com.lyldz.evc.domain.toStrengthLift
 import com.lyldz.evc.domain.weeklyVolume
 import com.lyldz.evc.ui.components.LiftSegments
 import com.lyldz.evc.ui.components.Note
@@ -164,12 +167,23 @@ fun StatsScreen(data: AppData, update: (AppData.() -> AppData) -> Unit) {
             } else if (age == null) {
                 Note("Doğum yılı Ayarlar'dan girilmedi ya da geçersiz.")
             } else {
+                val gender = data.gender
                 Text(
-                    "Vücut ağırlığı: ${formatWeight(convertWeight(bodyWeightKg, WeightUnit.KG, data.unit), 1)} $unit · Yaş: $age",
+                    buildString {
+                        append("Vücut ağırlığı: ${formatWeight(convertWeight(bodyWeightKg, WeightUnit.KG, data.unit), 1)} $unit")
+                        append(" · Yaş: $age")
+                        if (gender != null) append(" · Cinsiyet: ${gender.label}")
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Note("Oran = en iyi e1RM ÷ vücut ağırlığı. Yaş düzeltmesi 18-29 yaş referansına göre tahminidir; resmi standart değildir.")
+                if (gender == null) {
+                    Note("Güç skalası için Ayarlar'dan cinsiyet seç.")
+                }
+                Note(
+                    "Oran = en iyi e1RM ÷ vücut ağırlığı. Yaş düzeltmesi 18-29 yaş referansına göre " +
+                        "cinsiyet ve yaşla tahmin edilir; resmi standart değildir.",
+                )
                 Lift.entries.forEach { each ->
                     val bests = personalBests(data.history.of(each))
                     Row(
@@ -184,7 +198,7 @@ fun StatsScreen(data: AppData, update: (AppData.() -> AppData) -> Unit) {
                             } else {
                                 val bestKg = convertWeight(bests.oneRepMax.oneRepMax, bests.oneRepMax.unit, WeightUnit.KG)
                                 val ratio = relativeStrength(bestKg, bodyWeightKg) ?: 0.0
-                                val adjusted = ageAdjustedRelativeStrength(ratio, age) ?: ratio
+                                val adjusted = ageAdjustedRelativeStrength(ratio, age, gender) ?: ratio
                                 Text(
                                     "En iyi e1RM: ${rounded(convertWeight(bestKg, WeightUnit.KG, data.unit))} $unit",
                                     style = MaterialTheme.typography.titleMedium,
@@ -195,7 +209,46 @@ fun StatsScreen(data: AppData, update: (AppData.() -> AppData) -> Unit) {
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                 )
+                                val scaleLift = each.toStrengthLift()
+                                if (gender != null && scaleLift != null) {
+                                    strengthLevel(ratio, scaleLift, age, gender)?.let { level ->
+                                        Text(
+                                            "Güç seviyesi: ${level.label}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                }
                             }
+                        }
+                    }
+                }
+                if (gender != null) {
+                    val bigThree = listOf(Lift.BENCH, Lift.SQUAT, Lift.DEADLIFT).map { each ->
+                        personalBests(data.history.of(each))?.let {
+                            convertWeight(it.oneRepMax.oneRepMax, it.oneRepMax.unit, WeightUnit.KG)
+                        }
+                    }
+                    if (bigThree.any { it == null }) {
+                        Note("Toplam güç skalası için Bench, Squat ve Deadlift kaydı gerekli.")
+                    } else {
+                        val totalKg = bigThree.filterNotNull().sum()
+                        val totalRatio = relativeStrength(totalKg, bodyWeightKg)
+                        if (totalRatio != null) {
+                            val level = strengthLevel(totalRatio, StrengthLift.TOTAL, age, gender)
+                            Text(
+                                "Toplam (Bench + Squat + Deadlift): " +
+                                    "${formatWeight(convertWeight(totalKg, WeightUnit.KG, data.unit), 1)} $unit",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "Toplam oran: ${formatWeight(totalRatio, 2)}×" +
+                                    (level?.let { " · Güç seviyesi: ${it.label}" } ?: ""),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                 }

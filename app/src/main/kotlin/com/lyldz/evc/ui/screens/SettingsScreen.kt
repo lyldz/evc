@@ -1,5 +1,6 @@
 package com.lyldz.evc.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.lyldz.evc.BuildConfig
 import com.lyldz.evc.data.AppData
 import com.lyldz.evc.domain.Formula
+import com.lyldz.evc.domain.Gender
 import com.lyldz.evc.domain.MAX_AGE
 import com.lyldz.evc.domain.MAX_BODY_WEIGHT_KG
 import com.lyldz.evc.domain.MIN_AGE
@@ -113,14 +115,28 @@ fun SettingsScreen(
                 { yearDialog = true },
                 Modifier.fillMaxWidth(),
             )
-            if (data.bodyWeightKg != null || data.birthYear != null) {
+            Text("Cinsiyet (güç skalası için)")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Gender.entries.forEach { option ->
+                    PressButton(
+                        option.label,
+                        { update { copy(gender = option) } },
+                        Modifier.weight(1f),
+                        primary = data.gender == option,
+                    )
+                }
+            }
+            if (data.bodyWeightKg != null || data.birthYear != null || data.gender != null) {
                 PressButton(
                     "Profil bilgilerini temizle",
-                    { update { copy(bodyWeightKg = null, birthYear = null) } },
+                    { update { copy(bodyWeightKg = null, birthYear = null, gender = null) } },
                     Modifier.fillMaxWidth(),
                 )
             }
-            Note("Görece güç, en iyi e1RM'nin vücut ağırlığına oranıdır; yaş katsayısı 18-29 yaş referans alınarak hesaplanır.")
+            Note(
+                "Görece güç, en iyi e1RM'nin vücut ağırlığına oranıdır; yaş katsayısı ve güç skalası " +
+                    "cinsiyet ile yaşa göre 18-29 yaş referanslı tahminidir, resmi standart değildir.",
+            )
         }
 
         if (page == 1) SectionCard {

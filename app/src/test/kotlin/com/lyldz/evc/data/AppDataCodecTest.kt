@@ -1,6 +1,7 @@
 package com.lyldz.evc.data
 
 import com.lyldz.evc.domain.Formula
+import com.lyldz.evc.domain.Gender
 import com.lyldz.evc.domain.Gym
 import com.lyldz.evc.domain.History
 import com.lyldz.evc.domain.Lift
@@ -36,6 +37,7 @@ class AppDataCodecTest {
             plateTargets = mapOf(WeightUnit.KG to "60", WeightUnit.LB to "315"),
             bodyWeightKg = 82.5,
             birthYear = 1995,
+            gender = Gender.MALE,
             reverse = true,
             reverseSides = mapOf(WeightUnit.KG to listOf(PlateCount(25.0, 2), PlateCount(1.25, 1))),
             updateCheck = false,
@@ -88,10 +90,12 @@ class AppDataCodecTest {
             .put("schema", 2)
             .put("bodyWeightKg", 5.0)
             .put("birthYear", 1800)
+            .put("gender", "YOK")
             .toString()
         val data = AppDataCodec.decode(json)
         assertNull(data.bodyWeightKg)
         assertNull(data.birthYear)
+        assertNull(data.gender)
     }
 
     @Test
@@ -100,6 +104,7 @@ class AppDataCodecTest {
         val data = AppDataCodec.decode(json)
         assertNull(data.bodyWeightKg)
         assertNull(data.birthYear)
+        assertNull(data.gender)
     }
 
     @Test

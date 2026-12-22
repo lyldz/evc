@@ -1,6 +1,7 @@
 package com.lyldz.evc.data
 
 import com.lyldz.evc.domain.Formula
+import com.lyldz.evc.domain.Gender
 import com.lyldz.evc.domain.Gym
 import com.lyldz.evc.domain.History
 import com.lyldz.evc.domain.Lift
@@ -32,9 +33,10 @@ data class AppData(
     val targetReps: Int = 3,
     val targetRpe: Double = 8.0,
     val plateTargets: Map<WeightUnit, String> = DEFAULT_WEIGHTS,
-    /** Görece güç hesabı için profil bilgileri (kg ve doğum yılı). */
+    /** Görece güç hesabı için profil bilgileri (kg, doğum yılı ve cinsiyet). */
     val bodyWeightKg: Double? = null,
     val birthYear: Int? = null,
+    val gender: Gender? = null,
     val reverse: Boolean = false,
     val reverseSides: Map<WeightUnit, List<PlateCount>> = emptyMap(),
     val updateCheck: Boolean = true,
