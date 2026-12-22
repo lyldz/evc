@@ -230,7 +230,7 @@ fun TapRow(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composa
         modifier = modifier
             .fillMaxWidth()
             .clip(ControlShape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 12.dp),
     ) { content() }
 }

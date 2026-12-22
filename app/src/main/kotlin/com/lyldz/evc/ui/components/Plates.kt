@@ -203,14 +203,14 @@ fun PlateRow(setup: Setup, plate: Plate, onPairs: (Int) -> Unit, onDelete: (() -
         PlateDisc(plateColor(plate.weight, setup.unit), dim)
         Text(
             label,
-            modifier = dim.padding(start = 12.dp).weight(1f),
+            modifier = dim.padding(start = 8.dp).weight(1f),
             style = MaterialTheme.typography.titleMedium,
         )
         if (onDelete != null) IconAction(R.drawable.ic_delete, "$label plakasını sil", onDelete)
         StepButton("−", "$label çift azalt", { onPairs(plate.pairs - 1) }, plate.pairs > 0)
         Text(
             "${plate.pairs}",
-            modifier = Modifier.padding(horizontal = 14.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
             style = MaterialTheme.typography.titleLarge,
         )
         StepButton("+", "$label çift artır", { onPairs(plate.pairs + 1) }, plate.pairs < MAX_PAIRS)

@@ -55,7 +55,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val DAY = DateTimeFormatter.ofPattern("d MMM yy", Locale.forLanguageTag("tr-TR"))
+private val DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("tr-TR"))
 private val WEEK = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("tr-TR"))
 
 @Composable

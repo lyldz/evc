@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lyldz.evc.R
 import com.lyldz.evc.data.AppData
+import com.lyldz.evc.data.EffortMode
 import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.LiftRecord
 import com.lyldz.evc.domain.dayOf
@@ -103,7 +104,7 @@ fun HistoryScreen(
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                 Text(
                                     "${formatWeight(record.weight)} ${record.unit.label} × ${record.reps} @ " +
-                                        "RPE ${formatWeight(record.rpe)}",
+                                        effortText(record.rpe, data.effortMode),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -168,7 +169,13 @@ private fun SetDialog(
                 Row(horizontalArrangement = WheelSpacing) {
                     WeightWheel("Ağırlık (${unit.label})", weight, data.stepFor(unit), { weight = it }, Modifier.weight(1.4f))
                     RepsWheel("Tekrar", reps, { reps = it }, Modifier.weight(1f))
-                    EffortWheel("RPE", rpe, rir = false, { rpe = it }, Modifier.weight(1f))
+                    EffortWheel(
+                        data.effortMode.name,
+                        rpe,
+                        rir = data.effortMode == EffortMode.RIR,
+                        { rpe = it },
+                        Modifier.weight(1f),
+                    )
                 }
             }
         },

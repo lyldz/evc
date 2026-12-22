@@ -207,13 +207,18 @@ private fun TargetPage(data: AppData, update: (AppData.() -> AppData) -> Unit) {
                 { update { withPlateTarget(it) } },
                 Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                targetSteps(data.increment).forEach { step ->
-                    PressButton(
-                        (if (step > 0) "+" else "−") + formatWeight(kotlin.math.abs(step)),
-                        onClick = { focus.clearFocus(); update { stepTarget(step) } },
-                        modifier = Modifier.weight(1f),
-                    )
+            val steps = targetSteps(data.increment)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                steps.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        row.forEach { step ->
+                            PressButton(
+                                (if (step > 0) "+" else "−") + formatWeight(kotlin.math.abs(step)),
+                                onClick = { focus.clearFocus(); update { stepTarget(step) } },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -284,7 +289,7 @@ private fun EquipmentPage(
                     )
                 }
             }
-            SectionTitle("Klips (çift toplamı)")
+            SectionTitle("Klips (iki klipsin toplamı)")
             ChipRow {
                 (clipOptions(data.unit) + setup.clipWeight).distinct().forEach { clip ->
                     Chip(clipLabel(clip, data.unit), clip == setup.clipWeight) { updateSetup { withClip(clip) } }

@@ -230,7 +230,7 @@ fun EvcApp(viewModel: MainViewModel) {
 private fun RowScope.Title() {
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Image(painterResource(R.drawable.ic_evc_mark), contentDescription = null, modifier = Modifier.size(30.dp))
-        Text("Evc", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Evc", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
             "v${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.labelMedium,
@@ -244,7 +244,7 @@ private fun RowScope.Title() {
 private fun UpdateBanner(update: Update) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Yeni sürüm: v${update.version}", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)

@@ -59,8 +59,9 @@ import com.lyldz.evc.ui.saveRecord
 import com.lyldz.evc.ui.theme.Motion
 import com.lyldz.evc.ui.withIncrement
 import com.lyldz.evc.ui.withWeight
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 val Formula.title: String
@@ -71,7 +72,8 @@ val Formula.title: String
         Formula.LOMBARDI -> "Lombardi"
     }
 
-private fun effortText(rpe: Double, mode: EffortMode): String =
+/** Kullanıcının seçtiği RPE/RIR gösterimine göre zorluk metni. */
+fun effortText(rpe: Double, mode: EffortMode): String =
     if (mode == EffortMode.RPE) "RPE ${formatWeight(rpe)}" else "RIR ${formatWeight(rirFromRpe(rpe))}"
 
 @Composable
@@ -84,6 +86,7 @@ private fun OutsideTableWarning() {
 }
 
 private const val RECENT = 10
+private val DATE_TIME = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.forLanguageTag("tr-TR"))
 private val PAGES = listOf("1RM", "Hedef", "Yüzde", "Kayıtlar")
 
 @Composable
@@ -287,7 +290,6 @@ private fun RecordsPage(
     onRecall: (LiftRecord) -> Unit,
 ) {
     val records = data.history.of(data.lift).take(RECENT)
-    val dates = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale.forLanguageTag("tr-TR")) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -321,7 +323,7 @@ private fun RecordsPage(
                             Text(
                                 "e1RM ${formatWeight(roundToIncrement(record.oneRepMax, data.stepFor(record.unit)), 2)} " +
                                     "${record.unit.label} · " +
-                                    dates.format(Date(record.date)),
+                                    DATE_TIME.format(Instant.ofEpochMilli(record.date).atZone(ZoneId.systemDefault())),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

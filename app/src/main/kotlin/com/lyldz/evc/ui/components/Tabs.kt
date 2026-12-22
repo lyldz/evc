@@ -16,6 +16,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -34,6 +35,7 @@ fun TabbedPages(
 ) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
+    LaunchedEffect(state.settledPage) { focus.clearFocus() }
     Column(modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = state.targetPage, containerColor = MaterialTheme.colorScheme.surface) {
             titles.forEachIndexed { index, title ->
