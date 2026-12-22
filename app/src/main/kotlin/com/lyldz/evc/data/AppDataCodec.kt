@@ -182,7 +182,7 @@ object AppDataCodec {
 
     private fun isValidRecord(record: LiftRecord): Boolean =
         record.weight.isFinite() && record.weight > 0 && record.weight <= MAX_WEIGHT &&
-            record.reps in 1..30 &&
+            record.reps in REPS_RANGE &&
             record.rpe.isFinite() && record.rpe in RPE_STEPS &&
             record.oneRepMax.isFinite() && record.oneRepMax > 0
 

@@ -88,7 +88,9 @@ fun AppData.withWeight(text: String): AppData = copy(weights = weights + (unit t
 
 fun AppData.withPlateTarget(text: String): AppData = copy(plateTargets = plateTargets + (unit to text))
 
-fun AppData.withUnit(unit: WeightUnit): AppData = copy(gym = gym.switchUnit(unit))
+/** Birim değişince eski birimin tersine modu yeni birime taşınmaz. */
+fun AppData.withUnit(unit: WeightUnit): AppData =
+    copy(gym = gym.switchUnit(unit), reverse = if (unit != this.unit) false else reverse)
 
 fun AppData.withIncrement(increment: Double): AppData = copy(increments = increments + (unit to increment))
 

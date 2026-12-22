@@ -93,12 +93,15 @@ class AppDataCodecTest {
         val otherLift = org.json.JSONObject()
             .put("id", 4).put("w", 80.0).put("reps", 5).put("rpe", 8.0)
             .put("unit", "KG").put("e1rm", 100.0).put("date", 40)
+        val tooManyReps = org.json.JSONObject()
+            .put("id", 5).put("w", 100.0).put("reps", 99).put("rpe", 8.0)
+            .put("unit", "KG").put("e1rm", 150.0).put("date", 50)
         val json = org.json.JSONObject()
             .put("schema", 2)
             .put(
                 "history",
                 org.json.JSONObject()
-                    .put("SQUAT", org.json.JSONArray().put(negative).put(good).put(missingUnit))
+                    .put("SQUAT", org.json.JSONArray().put(negative).put(good).put(missingUnit).put(tooManyReps))
                     .put("BENCH", "bozuk")
                     .put("DEADLIFT", org.json.JSONArray().put(otherLift)),
             )

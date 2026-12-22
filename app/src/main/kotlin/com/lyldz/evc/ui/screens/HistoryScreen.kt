@@ -77,7 +77,7 @@ fun HistoryScreen(
     val filters = remember { listOf<Lift?>(null) + Lift.entries }
     val pager = rememberPagerState { filters.size }
     val scope = rememberCoroutineScope()
-    val filter = filters[pager.currentPage]
+    val filter = filters[pager.targetPage]
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

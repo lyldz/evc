@@ -37,7 +37,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            val loaded = repository.load()
+            val loaded = runCatching { repository.load() }.getOrDefault(AppData())
             _data.value = loaded
             if (loaded.updateCheck && System.currentTimeMillis() - loaded.lastUpdateCheck > AUTO_CHECK_INTERVAL_MS) {
                 checkForUpdate()

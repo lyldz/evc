@@ -240,7 +240,15 @@ fun WeightWheel(
     val parsed = parseWeight(value)
     val (values, selected) = remember(parsed, step) { weightWheel(parsed, step) }
     val options = remember(values) { values.map { formatWeight(it) } }
-    Wheel(label, options, selected, { onChange(options[it]) }, value, onChange, modifier)
+    Wheel(
+        label,
+        options,
+        selected,
+        { onChange(options[it]) },
+        value,
+        { typed -> if (typed.isEmpty() || parseWeight(typed) != null) onChange(typed) },
+        modifier,
+    )
 }
 
 @Composable

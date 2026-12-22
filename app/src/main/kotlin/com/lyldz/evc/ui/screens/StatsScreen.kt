@@ -26,7 +26,6 @@ import com.lyldz.evc.ui.components.PageColumn
 import com.lyldz.evc.ui.components.TabbedPages
 import com.lyldz.evc.ui.theme.Motion
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,8 +59,8 @@ private val DAY = DateTimeFormatter.ofPattern("d MMM yy", Locale.forLanguageTag(
 private val WEEK = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("tr-TR"))
 
 @Composable
-fun StatsScreen(data: AppData) {
-    var lift by rememberSaveable { mutableStateOf(data.lift) }
+fun StatsScreen(data: AppData, update: (AppData.() -> AppData) -> Unit) {
+    val lift = data.lift
     val zone = ZoneId.systemDefault()
     val unit = data.unit.label
     fun rounded(weight: Double) = formatWeight(roundToIncrement(weight, data.increment), 2)
@@ -96,7 +95,7 @@ fun StatsScreen(data: AppData) {
 
         if (page == 1) SectionCard {
             SectionTitle("e1RM zaman grafiği ($unit)")
-            LiftSegments(lift) { selected -> selected?.let { lift = it } }
+            LiftSegments(lift) { selected -> selected?.let { update { copy(lift = it) } } }
             val series = oneRepMaxSeries(data.history.of(lift), data.unit, zone)
             if (series.isEmpty()) {
                 Note("${lift.title} için henüz kayıt yok.")

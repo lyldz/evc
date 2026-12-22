@@ -216,7 +216,7 @@ fun EvcApp(viewModel: MainViewModel) {
                             )
                             Tab.PLATES -> PlateScreen(data, update, ::openGym)
                             Tab.HISTORY -> HistoryScreen(data, update, ::deleteRecord)
-                            Tab.STATS -> StatsScreen(data)
+                            Tab.STATS -> StatsScreen(data, update)
                             Tab.SETTINGS -> SettingsScreen(data, checkStatus, update, viewModel::checkForUpdate, ::openGym)
                         }
                     }

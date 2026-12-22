@@ -43,9 +43,12 @@ fun GymScreen(
 ) {
     val gym = data.gym
     val setup = gym.active
-    val unit = setup.unit.label
+    val unitLabel = setup.unit.label
     var dialog by rememberSaveable { mutableStateOf(GymDialog.NONE) }
-    fun updateGym(change: Gym.() -> Gym) = update { copy(gym = this.gym.change()) }
+    fun updateGym(change: Gym.() -> Gym) = update {
+        val next = gym.change()
+        copy(gym = next, reverse = if (next.unit != unit) false else reverse)
+    }
     fun updateSetup(change: Setup.() -> Setup) = updateGym { update(active.change()) }
 
     /** Geri alma, o sırada başka kurulum seçili olsa da silinenin kurulumuna uygulanır. */
@@ -63,7 +66,7 @@ fun GymScreen(
     fun deletePlate(plate: Plate) {
         updateSetup { removePlate(plate.weight) }
         onDeleted(
-            "${formatWeight(plate.weight)} $unit plaka silindi",
+            "${formatWeight(plate.weight)} $unitLabel plaka silindi",
             undoOn(setup.id) { addPlate(plate.weight).setPairs(plate.weight, plate.pairs) },
         )
     }
@@ -72,7 +75,7 @@ fun GymScreen(
         val wasSelected = setup.barWeight == weight
         updateSetup { removeBar(weight) }
         onDeleted(
-            "${formatWeight(weight)} $unit bar silindi",
+            "${formatWeight(weight)} $unitLabel bar silindi",
             undoOn(setup.id) { if (wasSelected) addBar(weight) else addBar(weight).selectBar(barWeight) },
         )
     }
@@ -88,7 +91,7 @@ fun GymScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(setup.name, style = MaterialTheme.typography.titleLarge)
-                    SectionTitle("Birim: $unit")
+                    SectionTitle("Birim: $unitLabel")
                 }
                 IconAction(R.drawable.ic_edit, "Kurulum adını düzenle", { dialog = GymDialog.RENAME })
                 IconAction(
@@ -101,7 +104,7 @@ fun GymScreen(
         }
 
         if (page == 1) SectionCard {
-            SectionTitle("Bar ($unit)")
+            SectionTitle("Bar ($unitLabel)")
             ChipRow {
                 setup.bars.forEach { bar ->
                     Chip(
@@ -169,14 +172,14 @@ fun GymScreen(
         )
         GymDialog.BAR -> NumberDialog(
             title = "Özel bar",
-            label = "Bar ağırlığı ($unit)",
+            label = "Bar ağırlığı ($unitLabel)",
             step = data.stepFor(setup.unit),
             onConfirm = { updateSetup { addBar(it) }; close() },
             onDismiss = close,
         )
         GymDialog.CLIP -> NumberDialog(
             title = "Klips ağırlığı",
-            label = "İki klips toplamı ($unit)",
+            label = "İki klips toplamı ($unitLabel)",
             step = data.stepFor(setup.unit),
             onConfirm = { updateSetup { withClip(it) }; close() },
             onDismiss = close,
@@ -184,7 +187,7 @@ fun GymScreen(
         )
         GymDialog.PLATE -> NumberDialog(
             title = "Plaka ağırlığı ekle",
-            label = "Ağırlık ($unit)",
+            label = "Ağırlık ($unitLabel)",
             step = data.stepFor(setup.unit),
             onConfirm = { updateSetup { addPlate(it) }; close() },
             onDismiss = close,

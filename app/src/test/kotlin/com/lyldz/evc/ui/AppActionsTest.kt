@@ -123,6 +123,14 @@ class AppActionsTest {
     }
 
     @Test
+    fun `birim degisince tersine mod kapanir`() {
+        val reverse = data.enterReverse()
+        assertTrue(reverse.reverse)
+        assertTrue(reverse.withUnit(WeightUnit.KG).reverse)
+        assertFalse(reverse.withUnit(WeightUnit.LB).reverse)
+    }
+
+    @Test
     fun `varsayilan formul Epley ve sonuc adima yuvarlanir`() {
         val view = oneRepMaxView(AppData())
         assertEquals(100 * (1 + 7.0 / 30), view.oneRepMax!!, 0.001) // 5 tekrar + 2 yedek
