@@ -180,10 +180,6 @@ fun StatsScreen(data: AppData, update: (AppData.() -> AppData) -> Unit) {
                 if (gender == null) {
                     Note("Güç skalası için Ayarlar'dan cinsiyet seç.")
                 }
-                Note(
-                    "Oran = en iyi e1RM ÷ vücut ağırlığı. Yaş düzeltmesi 18-29 yaş referansına göre " +
-                        "cinsiyet ve yaşla tahmin edilir; resmi standart değildir.",
-                )
                 Lift.entries.forEach { each ->
                     val bests = personalBests(data.history.of(each))
                     Row(
