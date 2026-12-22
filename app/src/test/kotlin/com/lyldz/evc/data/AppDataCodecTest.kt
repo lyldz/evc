@@ -69,6 +69,47 @@ class AppDataCodecTest {
     }
 
     @Test
+    fun `gecersiz yuvarlama adimi varsayilana doner`() {
+        val json = org.json.JSONObject()
+            .put("schema", 2)
+            .put("increments", org.json.JSONObject().put("KG", 3.0).put("LB", 2.5))
+            .toString()
+        val data = AppDataCodec.decode(json)
+        assertEquals(1.0, data.increments.getValue(WeightUnit.KG), 0.0)
+        assertEquals(2.5, data.increments.getValue(WeightUnit.LB), 0.0)
+    }
+
+    @Test
+    fun `bozuk gecmis kaydi diger kayitlari silmez`() {
+        val good = org.json.JSONObject()
+            .put("id", 1).put("w", 100.0).put("reps", 5).put("rpe", 8.0)
+            .put("unit", "KG").put("e1rm", 123.0).put("date", 10)
+        val negative = org.json.JSONObject()
+            .put("id", 2).put("w", -5.0).put("reps", 5).put("rpe", 8.0)
+            .put("unit", "KG").put("e1rm", 123.0).put("date", 20)
+        val missingUnit = org.json.JSONObject()
+            .put("id", 3).put("w", 100.0).put("reps", 5).put("rpe", 8.0)
+            .put("e1rm", 123.0).put("date", 30)
+        val otherLift = org.json.JSONObject()
+            .put("id", 4).put("w", 80.0).put("reps", 5).put("rpe", 8.0)
+            .put("unit", "KG").put("e1rm", 100.0).put("date", 40)
+        val json = org.json.JSONObject()
+            .put("schema", 2)
+            .put(
+                "history",
+                org.json.JSONObject()
+                    .put("SQUAT", org.json.JSONArray().put(negative).put(good).put(missingUnit))
+                    .put("BENCH", "bozuk")
+                    .put("DEADLIFT", org.json.JSONArray().put(otherLift)),
+            )
+            .toString()
+        val data = AppDataCodec.decode(json)
+        assertEquals(listOf(1L), data.history.of(Lift.SQUAT).map { it.id })
+        assertEquals(listOf(4L), data.history.of(Lift.DEADLIFT).map { it.id })
+        assertEquals(emptyList<LiftRecord>(), data.history.of(Lift.BENCH))
+    }
+
+    @Test
     fun `eski surum kaydi Epley, 1 kg adim ve yeni plaka listesine gecer`() {
         val gym = Gym.default().addSetup("ev", "Ev", WeightUnit.KG).select("olimpik-kg")
         val old = AppData(

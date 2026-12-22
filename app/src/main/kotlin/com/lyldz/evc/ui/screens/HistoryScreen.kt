@@ -154,6 +154,7 @@ private fun SetDialog(
     var reps by rememberSaveable { mutableStateOf(record?.reps ?: data.reps) }
     var rpe by rememberSaveable { mutableStateOf(record?.rpe ?: data.rpe) }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var submitted by rememberSaveable { mutableStateOf(false) }
     val unit = record?.unit ?: data.unit
     val value = parseWeight(weight)?.takeIf { it > 0 }
 
@@ -175,6 +176,8 @@ private fun SetDialog(
             TextButton(
                 enabled = value != null,
                 onClick = {
+                    if (submitted) return@TextButton
+                    submitted = true
                     val id = record?.id ?: System.currentTimeMillis()
                     value?.let { update { saveSet(chosen, id, date, it, reps, rpe, unit) } }
                     onDismiss()

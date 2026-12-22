@@ -32,6 +32,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _checkStatus = MutableStateFlow(CheckStatus.IDLE)
     val checkStatus: StateFlow<CheckStatus> = _checkStatus.asStateFlow()
 
+    private val _saveFailed = MutableStateFlow(false)
+    val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+
     init {
         viewModelScope.launch {
             val loaded = repository.load()
@@ -43,8 +46,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // conflate: yazma sürerken gelen ara durumlar atlanır, sonuncusu yazılır.
             _data.filterNotNull().conflate().collect {
                 if (it != saved) {
-                    repository.save(it)
-                    saved = it
+                    if (repository.save(it)) {
+                        saved = it
+                        _saveFailed.value = false
+                    } else {
+                        _saveFailed.value = true
+                    }
                 }
             }
         }

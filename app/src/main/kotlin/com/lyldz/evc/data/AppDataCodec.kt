@@ -5,6 +5,8 @@ import com.lyldz.evc.domain.Gym
 import com.lyldz.evc.domain.History
 import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.LiftRecord
+import com.lyldz.evc.domain.MAX_PAIRS
+import com.lyldz.evc.domain.MAX_WEIGHT
 import com.lyldz.evc.domain.Plate
 import com.lyldz.evc.domain.PlateCount
 import com.lyldz.evc.domain.RPE_STEPS
@@ -12,6 +14,7 @@ import com.lyldz.evc.domain.Setup
 import com.lyldz.evc.domain.Update
 import com.lyldz.evc.domain.WeightUnit
 import com.lyldz.evc.domain.defaultIncrement
+import com.lyldz.evc.domain.roundingSteps
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -58,9 +61,13 @@ object AppDataCodec {
             history = read(default.history) { decodeHistory(root.getJSONObject("history")) },
             formula = read(default.formula) { Formula.valueOf(root.getString("formula")) },
             effortMode = read(default.effortMode) { EffortMode.valueOf(root.getString("effortMode")) },
-            increments = default.increments + read(emptyMap()) {
-                unitMap(root.getJSONObject("increments")) { o, key -> o.getDouble(key).also { require(it > 0) } }
-            },
+            increments = default.increments + WeightUnit.entries.mapNotNull { unit ->
+                read(null) {
+                    val value = root.getJSONObject("increments").getDouble(unit.name)
+                    require(value in roundingSteps(unit))
+                    unit to value
+                }
+            }.toMap(),
             lift = read(default.lift) { Lift.valueOf(root.getString("lift")) },
             weights = default.weights + read(emptyMap()) { unitMap(root.getJSONObject("weights"), JSONObject::getString) },
             reps = reps("reps", default.reps),
@@ -120,7 +127,9 @@ object AppDataCodec {
                 name = s.getString("name"),
                 unit = WeightUnit.valueOf(s.getString("unit")),
                 barWeight = s.getDouble("bar"),
-                plates = s.getJSONArray("plates").objects { Plate(it.getDouble("w"), it.getInt("pairs")) },
+                plates = s.getJSONArray("plates").objects { plate ->
+                    Plate(plate.getDouble("w"), plate.getInt("pairs").coerceIn(0, MAX_PAIRS))
+                }.filter { it.weight.isFinite() && it.weight > 0 },
                 clipWeight = s.getDouble("clip"),
                 customBars = List(bars.length()) { bars.getDouble(it) },
             )
@@ -148,21 +157,34 @@ object AppDataCodec {
         }
     }
 
+    /** Bozuk tek kayıt tüm arşivi silmesin: geçersiz kayıtlar atlanır, diğerleri korunur. */
     private fun decodeHistory(json: JSONObject): History = History(
-        Lift.entries.filter { json.has(it.name) }.associateWith { lift ->
-            json.getJSONArray(lift.name).objects {
-                LiftRecord(
-                    id = it.getLong("id"),
-                    weight = it.getDouble("w"),
-                    reps = it.getInt("reps"),
-                    rpe = it.getDouble("rpe"),
-                    unit = WeightUnit.valueOf(it.getString("unit")),
-                    oneRepMax = it.getDouble("e1rm"),
-                    date = it.optLong("date", it.getLong("id")),
-                )
-            }
-        },
+        Lift.entries.mapNotNull { lift ->
+            if (!json.has(lift.name)) return@mapNotNull null
+            val array = json.optJSONArray(lift.name) ?: return@mapNotNull null
+            val records = (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                runCatching {
+                    LiftRecord(
+                        id = item.getLong("id"),
+                        weight = item.getDouble("w"),
+                        reps = item.getInt("reps"),
+                        rpe = item.getDouble("rpe"),
+                        unit = WeightUnit.valueOf(item.getString("unit")),
+                        oneRepMax = item.getDouble("e1rm"),
+                        date = item.optLong("date", item.getLong("id")),
+                    )
+                }.getOrNull()?.takeIf(::isValidRecord)
+            }.sortedWith(compareByDescending<LiftRecord> { it.date }.thenByDescending { it.id })
+            if (records.isEmpty()) null else lift to records
+        }.toMap(),
     )
+
+    private fun isValidRecord(record: LiftRecord): Boolean =
+        record.weight.isFinite() && record.weight > 0 && record.weight <= MAX_WEIGHT &&
+            record.reps in 1..30 &&
+            record.rpe.isFinite() && record.rpe in RPE_STEPS &&
+            record.oneRepMax.isFinite() && record.oneRepMax > 0
 
     private fun <T> array(items: List<T>, encode: (T) -> Any): JSONArray =
         JSONArray().also { array -> items.forEach { array.put(encode(it)) } }

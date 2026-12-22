@@ -32,6 +32,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +86,7 @@ fun EvcApp(viewModel: MainViewModel) {
     val loaded by viewModel.data.collectAsStateWithLifecycle()
     val data = loaded ?: return
     val checkStatus by viewModel.checkStatus.collectAsStateWithLifecycle()
+    val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
     val update: (AppData.() -> AppData) -> Unit = viewModel::update
 
     var tab by rememberSaveable { mutableStateOf(Tab.CALCULATE) }
@@ -110,6 +112,12 @@ fun EvcApp(viewModel: MainViewModel) {
     val saved = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(saveFailed) {
+        if (saveFailed) {
+            snackbar.showSnackbar("Değişiklikler kaydedilemedi. Disk alanını kontrol et.")
+        }
+    }
     fun offerUndo(message: String, undo: AppData.() -> AppData) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -122,6 +123,7 @@ private fun EstimatePage(
     val unit = data.unit.label
     val focus = LocalFocusManager.current
     val typing = WindowInsets.isImeVisible
+    val lastSave = remember { mutableLongStateOf(0L) }
     PageColumn {
         SectionCard {
             Row(horizontalArrangement = WheelSpacing) {
@@ -171,8 +173,11 @@ private fun EstimatePage(
             PressButton(
                 "Geçmişe kaydet",
                 onClick = {
-                    focus.clearFocus()
                     val now = System.currentTimeMillis()
+                    // Hızlı çift dokunuş aynı seti iki kez kaydetmesin.
+                    if (now - lastSave.longValue < 700L) return@PressButton
+                    lastSave.longValue = now
+                    focus.clearFocus()
                     update { saveRecord(now) }
                     onSaved(data.lift, now)
                 },

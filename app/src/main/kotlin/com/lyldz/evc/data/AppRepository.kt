@@ -27,11 +27,12 @@ class AppRepository(private val context: Context) {
         return AppDataCodec.decode(preferences[APP_KEY])
     }
 
-    suspend fun save(data: AppData) {
+    /** Diske yazıldıysa true; hata olursa false döner ve bir sonraki değişiklikte yeniden denenir. */
+    suspend fun save(data: AppData): Boolean =
         try {
             context.store.edit { it[APP_KEY] = AppDataCodec.encode(data) }
+            true
         } catch (_: IOException) {
-            // Disk yazılamadı; bir sonraki değişiklikte yeniden denenir.
+            false
         }
-    }
 }
