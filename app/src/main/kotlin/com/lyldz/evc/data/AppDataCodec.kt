@@ -1,6 +1,7 @@
 package com.lyldz.evc.data
 
 import com.lyldz.evc.domain.Formula
+import com.lyldz.evc.domain.Gender
 import com.lyldz.evc.domain.Gym
 import com.lyldz.evc.domain.History
 import com.lyldz.evc.domain.MAX_BIRTH_YEAR
@@ -44,6 +45,7 @@ object AppDataCodec {
         .put("plateTargets", byUnit(data.plateTargets) { it })
         .put("bodyWeightKg", data.bodyWeightKg)
         .put("birthYear", data.birthYear)
+        .put("gender", data.gender?.name)
         .put("reverse", data.reverse)
         .put("reverseSides", byUnit(data.reverseSides) { side ->
             array(side) { JSONObject().put("w", it.weight).put("n", it.count) }
@@ -90,6 +92,7 @@ object AppDataCodec {
             birthYear = read<Int?>(null) {
                 root.getInt("birthYear").takeIf { it in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR }
             },
+            gender = read<Gender?>(null) { Gender.valueOf(root.getString("gender")) },
             reverse = root.optBoolean("reverse", default.reverse),
             reverseSides = read(default.reverseSides) {
                 unitMap(root.getJSONObject("reverseSides")) { o, key ->

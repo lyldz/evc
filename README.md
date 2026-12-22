@@ -17,7 +17,7 @@ Ağır antrenman setleri arasında iki temel hesabı sıfır gecikmeyle ve tek e
 - **Gezinme:** altta sabit menü (Hesapla, Plaka, Geçmiş, İstatistik, Ayarlar), uzun sayfalar yana kaydırılan üst sekmeler; sayılar hem çarkla seçilir hem elle yazılır.
 - **Geçmiş:** Squat, Bench, Deadlift ve OHP setlerinin arşivi; tek dokunuşla kaydetme, elle ekleme, düzenleme, silme.
 - **İstatistik:** e1RM zaman grafiği, kişisel rekorlar ve haftalık toplam hacim.
-- **Görece Güç ve Yaş Takibi:** Ayarlardan vücut ağırlığı ve doğum yılı girilerek her hareketin en iyi e1RM'si vücut ağırlığına oranlanır; 18–29 yaş referanslı tahmini yaş katsayısıyla düzeltilmiş oran da gösterilir. Bu değer eğilim karşılaştırması içindir, resmi bir standart değildir.
+- **Görece Güç, Güç Skalası ve Yaş Takibi:** Ayarlardan vücut ağırlığı, doğum yılı ve cinsiyet girilerek her hareketin en iyi e1RM'si vücut ağırlığına oranlanır; 18–29 yaş referanslı, cinsiyete ve yaşa göre kesintisiz hesaplanan tahmini katsayıyla düzeltilmiş oran da gösterilir. Bench, squat, deadlift ve üç hareketin toplamı için cinsiyet ve yaşa göre tahmini güç seviyesi (Başlangıç–Elit) verilir. Bu değerler eğilim karşılaştırması içindir, resmi bir standart değildir.
 - **Barbell Plaka Hesaplayıcı:** Hedef ağırlık için bar ve klips ağırlığını düşerek tek tarafa takılacak plakaları IPF/IWF renk kodlu görsel bar üzerinde gösterir. Çizimdeki plakaya dokunarak çıkarma, tersine hesaplama (plakadan ağırlığa) ve ısınma geçişleri (warm-up ramp) destekler.
 - **Salonum:** Birden çok adlandırılmış kurulum; bar, klips ve çift sayısıyla plaka envanteri, özel bar ve plaka.
 - **Tek Tıkla Köprü:** 1RM tablosundaki herhangi bir yüzdelik veya hedef set ağırlığına dokunulduğunda ağırlığı doğrudan Plaka Hesaplayıcıya aktarır.
