@@ -122,18 +122,17 @@ jobs:
         with:
           name: Evc-apk
           path: dist
-      - name: android-latest sürümünü güncelle
+      - name: Sürümü yayınla
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          git tag -f android-latest
-          git push -f origin android-latest
+          TAG="v$VERSION"
           TITLE="Evc v$VERSION (Android)"
-          NOTES="Her \`main\` güncellemesinde otomatik derlenir. Kurmak için \`Evc-v$VERSION.apk\` (veya \`Evc.apk\`) dosyasını indir."
-          if gh release view android-latest >/dev/null 2>&1; then
-            gh release edit android-latest --title "$TITLE" --notes "$NOTES" --latest
-            gh release upload android-latest dist/*.apk --clobber
+          NOTES="Kurmak için \`Evc-v$VERSION.apk\` (veya \`Evc.apk\`) dosyasını indir. Eski sürümler Releases sayfasında ayrı ayrı kalır."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+            gh release upload "$TAG" dist/*.apk --clobber
           else
-            gh release create android-latest dist/*.apk --title "$TITLE" --notes "$NOTES" --latest
+            gh release create "$TAG" dist/*.apk --title "$TITLE" --notes "$NOTES" --latest
           fi
