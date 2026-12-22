@@ -9,7 +9,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.lyldz.evc.BuildConfig
 import com.lyldz.evc.R
 import com.lyldz.evc.data.AppData
@@ -31,7 +31,7 @@ private const val CHANNEL = "guncelleme"
 fun AppData.availableUpdate(): Update? =
     latestUpdate?.takeIf { updateCheck && isNewerVersion(it.version, BuildConfig.VERSION_NAME) }
 
-private fun downloadIntent(url: String) = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+private fun downloadIntent(url: String) = Intent(Intent.ACTION_VIEW, url.toUri())
 
 fun openDownload(context: Context, update: Update) {
     if (!update.url.startsWith("https://github.com/")) return

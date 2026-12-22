@@ -23,6 +23,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.pager.HorizontalPager
@@ -150,10 +153,10 @@ private fun SetDialog(
     onDismiss: () -> Unit,
 ) {
     var chosen by rememberSaveable { mutableStateOf(lift) }
-    var date by rememberSaveable { mutableStateOf(record?.date ?: System.currentTimeMillis()) }
+    var date by rememberSaveable { mutableLongStateOf(record?.date ?: System.currentTimeMillis()) }
     var weight by rememberSaveable { mutableStateOf(record?.let { formatWeight(it.weight) } ?: data.weight) }
-    var reps by rememberSaveable { mutableStateOf(record?.reps ?: data.reps) }
-    var rpe by rememberSaveable { mutableStateOf(record?.rpe ?: data.rpe) }
+    var reps by rememberSaveable { mutableIntStateOf(record?.reps ?: data.reps) }
+    var rpe by rememberSaveable { mutableDoubleStateOf(record?.rpe ?: data.rpe) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var submitted by rememberSaveable { mutableStateOf(false) }
     val unit = record?.unit ?: data.unit

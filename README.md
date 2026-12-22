@@ -17,6 +17,7 @@ Ağır antrenman setleri arasında iki temel hesabı sıfır gecikmeyle ve tek e
 - **Gezinme:** altta sabit menü (Hesapla, Plaka, Geçmiş, İstatistik, Ayarlar), uzun sayfalar yana kaydırılan üst sekmeler; sayılar hem çarkla seçilir hem elle yazılır.
 - **Geçmiş:** Squat, Bench, Deadlift ve OHP setlerinin arşivi; tek dokunuşla kaydetme, elle ekleme, düzenleme, silme.
 - **İstatistik:** e1RM zaman grafiği, kişisel rekorlar ve haftalık toplam hacim.
+- **Görece Güç ve Yaş Takibi:** Ayarlardan vücut ağırlığı ve doğum yılı girilerek her hareketin en iyi e1RM'si vücut ağırlığına oranlanır; 18–29 yaş referanslı tahmini yaş katsayısıyla düzeltilmiş oran da gösterilir. Bu değer eğilim karşılaştırması içindir, resmi bir standart değildir.
 - **Barbell Plaka Hesaplayıcı:** Hedef ağırlık için bar ve klips ağırlığını düşerek tek tarafa takılacak plakaları IPF/IWF renk kodlu görsel bar üzerinde gösterir. Çizimdeki plakaya dokunarak çıkarma, tersine hesaplama (plakadan ağırlığa) ve ısınma geçişleri (warm-up ramp) destekler.
 - **Salonum:** Birden çok adlandırılmış kurulum; bar, klips ve çift sayısıyla plaka envanteri, özel bar ve plaka.
 - **Tek Tıkla Köprü:** 1RM tablosundaki herhangi bir yüzdelik veya hedef set ağırlığına dokunulduğunda ağırlığı doğrudan Plaka Hesaplayıcıya aktarır.
@@ -39,6 +40,33 @@ cd evc
 ```
 
 Veya projeyi doğrudan **Android Studio** ile açıp bir cihaza/emülatöre yükleyebilirsin.
+
+### Geliştirme ve Test
+
+```bash
+# Birim testleri (domain + uygulama) ve debug derlemesi
+./gradlew :domain:test testDebugUnitTest assembleDebug
+
+# Android lint
+./gradlew lintDebug
+```
+
+Proje yapısı: `:domain` saf Kotlin hesap/veri mantığı ve JUnit testleri, `:app` Jetpack Compose arayüzü, DataStore kalıcılığı ve testleri; `tools/smoke.py` emülatörde uçtan uca duman testidir.
+
+## Yol Haritası (TODO)
+
+- **P0**
+  - [ ] Yedekleme / dışa ve içe aktarma (JSON dosyası) — `AppDataCodec` altyapısı hazır
+  - [ ] Yeni rekor kırıldığında bildirim / geri bildirim
+- **P1**
+  - [ ] Dinlenme sayacı (set kaydından sonra seçilebilir süre)
+  - [ ] Aylık özet ve tarih aralığı istatistikleri
+  - [ ] Antrenman rutini / set şablonları
+  - [ ] Hedef set veya yüzde tablosundan doğrudan geçmişe set ekleme
+- **P2**
+  - [ ] Manuel tema seçimi (Sistem / Açık / Koyu) ve isteğe bağlı OLED siyahı
+  - [ ] İngilizce dil desteği (metinlerin kaynak dosyalarına taşınması)
+  - [ ] Widget / hızlı ayar karosu
 
 ## Lisans
 

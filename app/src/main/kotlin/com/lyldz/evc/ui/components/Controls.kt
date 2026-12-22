@@ -198,9 +198,9 @@ fun TextSegments(
     options: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier.fillMaxWidth(),
+    modifier: Modifier = Modifier,
 ) {
-    SlidingSegments(options.size, selected, onSelect, modifier) { index, color ->
+    SlidingSegments(options.size, selected, onSelect, modifier.fillMaxWidth()) { index, color ->
         Text(options[index], color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
