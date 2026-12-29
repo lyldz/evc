@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Tek sürüm kaynağı. Her sürümde versionName +0.01, versionCode +1.
-        versionCode = 10006
-        versionName = "100.06"
+        versionCode = 10007
+        versionName = "100.07"
     }
 
     signingConfigs {
