@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import org.json.JSONException
 import java.io.IOException
 
 private val Context.store by preferencesDataStore(
@@ -33,6 +34,8 @@ class AppRepository(private val context: Context) {
             context.store.edit { it[APP_KEY] = AppDataCodec.encode(data) }
             true
         } catch (_: IOException) {
+            false
+        } catch (_: JSONException) {
             false
         }
 }

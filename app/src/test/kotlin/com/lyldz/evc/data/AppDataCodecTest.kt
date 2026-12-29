@@ -12,7 +12,9 @@ import com.lyldz.evc.domain.ReleaseAsset
 import com.lyldz.evc.domain.Update
 import com.lyldz.evc.domain.WeightUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppDataCodecTest {
@@ -71,6 +73,142 @@ class AppDataCodecTest {
     fun `GitHub surum yanitindan APK dosyalari okunur`() {
         val json = """{"name":"Evc","assets":[{"name":"Evc.apk","browser_download_url":"u1"},{"name":"x"}]}"""
         assertEquals(listOf(ReleaseAsset("Evc.apk", "u1")), parseReleaseAssets(json))
+    }
+
+    @Test
+    fun `GitHub surum yanitinda null ad veya url stringe cevrilmez`() {
+        val json = """{"assets":[{"name":"Evc.apk","browser_download_url":"u1"},{"name":null,"browser_download_url":"u2"},{"name":"y","browser_download_url":null}]}"""
+        assertEquals(listOf(ReleaseAsset("Evc.apk", "u1")), parseReleaseAssets(json))
+    }
+
+    private fun baseJson(): org.json.JSONObject = org.json.JSONObject(AppDataCodec.encode(AppData()))
+
+    private fun kgSetup(root: org.json.JSONObject): org.json.JSONObject =
+        root.getJSONObject("gym").getJSONArray("setups").getJSONObject(0)
+
+    @Test
+    fun `nonfinite gym ve tersine degerleri reddedilir ve tekrar kodlanabilir`() {
+        val root = baseJson()
+        val kg = kgSetup(root)
+        kg.put("bar", "NaN")
+        kg.put("clip", "Infinity")
+        kg.put("customBars", org.json.JSONArray().put("1e999").put(-2.0).put(12.0))
+        kg.put("plates", org.json.JSONArray().put(org.json.JSONObject().put("w", "-Infinity").put("pairs", 1)))
+        root.getJSONObject("reverseSides").put(
+            "KG",
+            org.json.JSONArray()
+                .put(org.json.JSONObject().put("w", "NaN").put("n", 1))
+                .put(org.json.JSONObject().put("w", 25.0).put("n", 99)),
+        )
+        val data = AppDataCodec.decode(root.toString())
+        val setup = data.gym.setups.first { it.id == "olimpik-kg" }
+        assertEquals(20.0, setup.barWeight, 0.0)
+        assertEquals(0.0, setup.clipWeight, 0.0)
+        assertEquals(listOf(12.0), setup.customBars)
+        assertTrue(setup.plates.isEmpty())
+        assertEquals(listOf(PlateCount(25.0, 20)), data.reverseSides.getValue(WeightUnit.KG))
+        assertEquals(data, AppDataCodec.decode(AppDataCodec.encode(data)))
+    }
+
+    @Test
+    fun `aralik disi gym ve tersine degerleri sanitize edilir`() {
+        val root = baseJson()
+        val kg = kgSetup(root)
+        kg.put("bar", -0.0)
+        kg.put("clip", -0.0)
+        kg.put("customBars", org.json.JSONArray().put(0.0).put(-2.0).put(12.0).put(2000.001))
+        kg.put(
+            "plates",
+            org.json.JSONArray()
+                .put(org.json.JSONObject().put("w", -1.0).put("pairs", 1))
+                .put(org.json.JSONObject().put("w", 25.0).put("pairs", 99))
+                .put(org.json.JSONObject().put("w", 2000.001).put("pairs", 1)),
+        )
+        root.getJSONObject("reverseSides").put(
+            "KG",
+            org.json.JSONArray()
+                .put(org.json.JSONObject().put("w", -1.0).put("n", 1))
+                .put(org.json.JSONObject().put("w", 25.0).put("n", -1))
+                .put(org.json.JSONObject().put("w", 10.0).put("n", 1000)),
+        )
+        val data = AppDataCodec.decode(root.toString())
+        val setup = data.gym.setups.first { it.id == "olimpik-kg" }
+        assertEquals(20.0, setup.barWeight, 0.0)
+        assertEquals(0L, setup.clipWeight.toRawBits())
+        assertEquals(listOf(12.0), setup.customBars)
+        assertEquals(listOf(Plate(25.0, 20)), setup.plates)
+        assertEquals(
+            listOf(PlateCount(25.0, 0), PlateCount(10.0, 20)),
+            data.reverseSides.getValue(WeightUnit.KG),
+        )
+        assertEquals(data, AppDataCodec.decode(AppDataCodec.encode(data)))
+    }
+
+    @Test
+    fun `katı ilkel tipler string ve ondalikli sayilari kabul etmez`() {
+        val root = baseJson()
+        root.put("reps", "7")
+        root.put("targetReps", 7.9)
+        root.put("rpe", "8")
+        root.put("birthYear", "1980")
+        root.put("bodyWeightKg", "82.5")
+        root.put("lastUpdateCheck", 1.5)
+        root.put("reverse", "false")
+        root.put("notifiedVersion", org.json.JSONObject.NULL)
+        root.put(
+            "history",
+            org.json.JSONObject().put(
+                "SQUAT",
+                org.json.JSONArray().put(
+                    org.json.JSONObject()
+                        .put("id", 1).put("w", 100.0).put("reps", 5).put("rpe", 8.0)
+                        .put("unit", "KG").put("e1rm", 123.0).put("date", 10.9),
+                ),
+            ),
+        )
+        val data = AppDataCodec.decode(root.toString())
+        assertEquals(5, data.reps)
+        assertEquals(3, data.targetReps)
+        assertEquals(8.0, data.rpe, 0.0)
+        assertNull(data.birthYear)
+        assertNull(data.bodyWeightKg)
+        assertEquals(0L, data.lastUpdateCheck)
+        assertFalse(data.reverse)
+        assertEquals("", data.notifiedVersion)
+        assertTrue(data.history.of(Lift.SQUAT).isEmpty())
+
+        val valid = baseJson()
+        valid.put("reps", 12).put("birthYear", 1995).put("lastUpdateCheck", 99L)
+        val decoded = AppDataCodec.decode(valid.toString())
+        assertEquals(12, decoded.reps)
+        assertEquals(1995, decoded.birthYear)
+        assertEquals(99L, decoded.lastUpdateCheck)
+    }
+
+    @Test
+    fun `gecersiz schema degeri guvenli varsayilana duser`() {
+        listOf<Any>("2", 2.9, 2.5, true, false, org.json.JSONObject.NULL, "abc").forEach { bad ->
+            val root = baseJson()
+            root.put("schema", bad)
+            root.put("formula", "LOMBARDI")
+            root.put("increments", org.json.JSONObject().put("KG", 2.5).put("LB", 2.5))
+            root.put("weights", org.json.JSONObject().put("KG", "150").put("LB", "300"))
+            kgSetup(root).put("plates", org.json.JSONArray().put(org.json.JSONObject().put("w", 25.0).put("pairs", 4)))
+            val data = AppDataCodec.decode(root.toString())
+            assertEquals("schema=$bad", AppData(), data)
+        }
+    }
+
+    @Test
+    fun `bos hareket anahtari encode edilmez ve gecmis roundtrip korunur`() {
+        val emptyKeyData = AppData(history = History(mapOf(Lift.SQUAT to emptyList())))
+        val encodedEmpty = org.json.JSONObject(AppDataCodec.encode(emptyKeyData))
+        assertFalse(encodedEmpty.getJSONObject("history").has("SQUAT"))
+
+        val removed = History().add(Lift.SQUAT, LiftRecord(1, 100.0, 5, 8.0, WeightUnit.KG, 123.0))
+            .remove(Lift.SQUAT, 1)
+        val data = AppData(history = removed)
+        assertEquals(data, AppDataCodec.decode(AppDataCodec.encode(data)))
     }
 
     @Test

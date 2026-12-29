@@ -27,8 +27,13 @@ data class History(val records: Map<Lift, List<LiftRecord>> = emptyMap()) {
     /** Ekler; aynı kimlik varsa (düzenleme, geri alma) hareketi değişse de yerine geçer. */
     fun add(lift: Lift, record: LiftRecord): History {
         val others = records.mapValues { (_, list) -> list.filterNot { it.id == record.id } }
+            .filterValues { it.isNotEmpty() }
         return History(others + (lift to (others[lift].orEmpty() + record).sortedWith(NEWEST_FIRST)))
     }
 
-    fun remove(lift: Lift, id: Long): History = History(records + (lift to of(lift).filterNot { it.id == id }))
+    fun remove(lift: Lift, id: Long): History {
+        val remaining = of(lift).filterNot { it.id == id }
+        val updated = if (remaining.isEmpty()) records - lift else records + (lift to remaining)
+        return History(updated)
+    }
 }

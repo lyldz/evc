@@ -8,6 +8,7 @@ import com.lyldz.evc.data.AppData
 import com.lyldz.evc.data.AppRepository
 import com.lyldz.evc.data.UpdateChecker
 import com.lyldz.evc.domain.isNewerVersion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,16 +66,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_checkStatus.value == CheckStatus.CHECKING) return
         _checkStatus.value = CheckStatus.CHECKING
         viewModelScope.launch {
-            val latest = UpdateChecker.fetchLatest()
-            if (latest == null) {
+            try {
+                val latest = UpdateChecker.fetchLatest()
+                if (latest == null) {
+                    _checkStatus.value = CheckStatus.FAILED
+                    return@launch
+                }
+                update { copy(latestUpdate = latest, lastUpdateCheck = System.currentTimeMillis()) }
+                _checkStatus.value = if (isNewerVersion(latest.version, BuildConfig.VERSION_NAME)) {
+                    CheckStatus.AVAILABLE
+                } else {
+                    CheckStatus.UP_TO_DATE
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 _checkStatus.value = CheckStatus.FAILED
-                return@launch
-            }
-            update { copy(latestUpdate = latest, lastUpdateCheck = System.currentTimeMillis()) }
-            _checkStatus.value = if (isNewerVersion(latest.version, BuildConfig.VERSION_NAME)) {
-                CheckStatus.AVAILABLE
-            } else {
-                CheckStatus.UP_TO_DATE
+            } finally {
+                if (_checkStatus.value == CheckStatus.CHECKING) {
+                    _checkStatus.value = CheckStatus.FAILED
+                }
             }
         }
     }
