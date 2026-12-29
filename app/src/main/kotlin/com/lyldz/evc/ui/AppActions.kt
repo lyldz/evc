@@ -64,20 +64,34 @@ fun oneRepMaxView(data: AppData): OneRepMaxView {
 private fun AppData.reverseSide(): List<PlateCount> =
     clampToInventory(reverseSides[unit].orEmpty(), gym.active.plates)
 
-fun plateView(data: AppData): PlateView {
+fun plateView(data: AppData, forceWarmups: Boolean = false): PlateView {
     val setup = data.gym.active
-    val target = parseWeight(data.plateTarget) ?: 0.0
+    val emptyWeight = setup.barWeight + setup.clipWeight
+    if (data.reverse) {
+        val perSide = data.reverseSide()
+        val total = totalWeight(setup.barWeight, setup.clipWeight, perSide)
+        return PlateView(
+            perSide = perSide,
+            total = total,
+            shortfall = 0.0,
+            belowBar = false,
+            warmups = if (forceWarmups && total > emptyWeight) {
+                warmupSets(total, setup.barWeight, setup.clipWeight, setup.plates, data.increment)
+            } else {
+                emptyList()
+            },
+        )
+    }
+    val parsedTarget = parseWeight(data.plateTarget)
+    val target = parsedTarget ?: 0.0
     val load = setup.load(target, data.increment)
-    val perSide = if (data.reverse) data.reverseSide() else load.perSide
-    val total = if (data.reverse) totalWeight(setup.barWeight, setup.clipWeight, perSide) else load.total
-    val working = if (data.reverse) total else target
     return PlateView(
-        perSide = perSide,
-        total = total,
-        shortfall = if (data.reverse) 0.0 else load.shortfall,
-        belowBar = !data.reverse && load.belowBar,
-        warmups = if (working > setup.barWeight + setup.clipWeight) {
-            warmupSets(working, setup.barWeight, setup.clipWeight, setup.plates, data.increment)
+        perSide = load.perSide,
+        total = load.total,
+        shortfall = load.shortfall,
+        belowBar = parsedTarget == null || load.belowBar,
+        warmups = if (target > emptyWeight) {
+            warmupSets(target, setup.barWeight, setup.clipWeight, setup.plates, data.increment)
         } else {
             emptyList()
         },
@@ -117,7 +131,10 @@ fun AppData.saveSet(
 fun AppData.recall(record: LiftRecord): AppData =
     withUnit(record.unit).withWeight(formatWeight(record.weight)).copy(reps = record.reps, rpe = record.rpe)
 
-fun AppData.sendToPlate(weight: Double): AppData = withPlateTarget(formatWeight(weight)).copy(reverse = false)
+fun AppData.sendToPlate(weight: Double): AppData {
+    if (!weight.isFinite() || weight < 0.0 || weight > MAX_WEIGHT) return this
+    return withPlateTarget(formatWeight(weight)).copy(reverse = false)
+}
 
 fun AppData.stepTarget(delta: Double): AppData {
     val next = ((parseWeight(plateTarget) ?: 0.0) + delta).coerceIn(0.0, MAX_WEIGHT)

@@ -22,12 +22,14 @@ import com.lyldz.evc.domain.defaultIncrement
 import com.lyldz.evc.domain.roundingSteps
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
+import java.math.BigInteger
 
 /** [AppData] <-> JSON. Okuma hoşgörülüdür: bozuk alan yalnız kendisi varsayılana döner. */
 object AppDataCodec {
 
     /** 2: Liftosaur uyumu (Epley, 1 kg adım, yeni kg plaka listesi). */
-    private const val SCHEMA = 2
+    private const val SCHEMA = 2L
 
     fun encode(data: AppData): String = JSONObject()
         .put("schema", SCHEMA)
@@ -60,53 +62,75 @@ object AppDataCodec {
         val default = AppData()
         val root = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return default
 
+        val schema = if (!root.has("schema")) {
+            1L
+        } else {
+            root.strictLong("schema") ?: return default
+        }
+
         fun <T> read(fallback: T, block: () -> T): T = runCatching(block).getOrDefault(fallback)
-        fun rpe(key: String, fallback: Double) = read(fallback) { root.getDouble(key).takeIf { it in RPE_STEPS } ?: fallback }
-        fun reps(key: String, fallback: Int) = read(fallback) { root.getInt(key).coerceIn(REPS_RANGE) }
+        fun rpe(key: String, fallback: Double) = read(fallback) {
+            root.strictDouble(key)?.takeIf { it in RPE_STEPS } ?: fallback
+        }
+        fun reps(key: String, fallback: Int) = read(fallback) {
+            root.strictInt(key)?.coerceIn(REPS_RANGE) ?: fallback
+        }
 
         val data = AppData(
-            gym = read(default.gym) { decodeGym(root.getJSONObject("gym")) },
-            history = read(default.history) { decodeHistory(root.getJSONObject("history")) },
-            formula = read(default.formula) { Formula.valueOf(root.getString("formula")) },
-            effortMode = read(default.effortMode) { EffortMode.valueOf(root.getString("effortMode")) },
+            gym = read(default.gym) { decodeGym(root.requireObject("gym")) },
+            history = read(default.history) { decodeHistory(root.requireObject("history")) },
+            formula = read(default.formula) { Formula.valueOf(root.requireStrictString("formula")) },
+            effortMode = read(default.effortMode) { EffortMode.valueOf(root.requireStrictString("effortMode")) },
             increments = default.increments + WeightUnit.entries.mapNotNull { unit ->
                 read(null) {
-                    val value = root.getJSONObject("increments").getDouble(unit.name)
+                    val increments = root.requireObject("increments")
+                    val value = increments.strictDouble(unit.name) ?: throw IllegalArgumentException("increment")
                     require(value in roundingSteps(unit))
                     unit to value
                 }
             }.toMap(),
-            lift = read(default.lift) { Lift.valueOf(root.getString("lift")) },
-            weights = default.weights + read(emptyMap()) { unitMap(root.getJSONObject("weights"), JSONObject::getString) },
+            lift = read(default.lift) { Lift.valueOf(root.requireStrictString("lift")) },
+            weights = default.weights + read(emptyMap()) {
+                unitMap(root.requireObject("weights")) { o, key -> o.requireStrictString(key) }
+            },
             reps = reps("reps", default.reps),
             rpe = rpe("rpe", default.rpe),
             targetReps = reps("targetReps", default.targetReps),
             targetRpe = rpe("targetRpe", default.targetRpe),
             plateTargets = default.plateTargets +
-                read(emptyMap()) { unitMap(root.getJSONObject("plateTargets"), JSONObject::getString) },
+                read(emptyMap()) { unitMap(root.requireObject("plateTargets")) { o, key -> o.requireStrictString(key) } },
             bodyWeightKg = read<Double?>(null) {
-                root.getDouble("bodyWeightKg").takeIf {
-                    it.isFinite() && it in MIN_BODY_WEIGHT_KG..MAX_BODY_WEIGHT_KG
-                }
+                root.strictDouble("bodyWeightKg")?.takeIf { it in MIN_BODY_WEIGHT_KG..MAX_BODY_WEIGHT_KG }
             },
             birthYear = read<Int?>(null) {
-                root.getInt("birthYear").takeIf { it in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR }
+                root.strictInt("birthYear")?.takeIf { it in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR }
             },
-            gender = read<Gender?>(null) { Gender.valueOf(root.getString("gender")) },
-            reverse = root.optBoolean("reverse", default.reverse),
-            reverseSides = read(default.reverseSides) {
-                unitMap(root.getJSONObject("reverseSides")) { o, key ->
-                    o.getJSONArray(key).objects { PlateCount(it.getDouble("w"), it.getInt("n")) }
+            gender = read<Gender?>(null) { Gender.valueOf(root.requireStrictString("gender")) },
+            reverse = root.strictBoolean("reverse") ?: default.reverse,
+            reverseSides = default.reverseSides + read(emptyMap()) {
+                val sides = root.requireObject("reverseSides")
+                unitMap(sides) { o, key ->
+                    val items = o.opt(key) as? JSONArray ?: throw IllegalArgumentException("reverse side")
+                    (0 until items.length()).mapNotNull { index ->
+                        val item = items.optJSONObject(index) ?: return@mapNotNull null
+                        val weight = item.strictDouble("w")
+                            ?.takeIf { it > 0.0 && it <= MAX_WEIGHT }
+                            ?.let(::normalizeZero)
+                            ?: return@mapNotNull null
+                        val count = item.strictInt("n")?.coerceIn(0, MAX_PAIRS) ?: return@mapNotNull null
+                        PlateCount(weight, count)
+                    }
                 }
             },
-            updateCheck = root.optBoolean("updateCheck", default.updateCheck),
-            lastUpdateCheck = root.optLong("lastUpdateCheck", default.lastUpdateCheck),
+            updateCheck = root.strictBoolean("updateCheck") ?: default.updateCheck,
+            lastUpdateCheck = root.strictLong("lastUpdateCheck") ?: default.lastUpdateCheck,
             latestUpdate = read(null) {
-                root.getJSONObject("latestUpdate").let { Update(it.getString("version"), it.getString("url")) }
+                val latest = root.requireObject("latestUpdate")
+                Update(latest.requireStrictString("version"), latest.requireStrictString("url"))
             },
-            notifiedVersion = root.optString("notifiedVersion", default.notifiedVersion),
+            notifiedVersion = root.optStringOrNull("notifiedVersion") ?: default.notifiedVersion,
         )
-        return if (root.optInt("schema", 1) < SCHEMA) upgrade(data) else data
+        return if (schema < SCHEMA) upgrade(data) else data
     }
 
     /** Eski kayıt bir kez yeni varsayılanlara geçer; yalnız hazır kg kurulumunun plakaları değişir. */
@@ -137,30 +161,53 @@ object AppDataCodec {
         })
 
     private fun decodeGym(json: JSONObject): Gym {
-        val setups = json.getJSONArray("setups").objects { s ->
-            val bars = s.getJSONArray("customBars")
+        val setups = json.requireArray("setups").objects { s ->
+            val unit = WeightUnit.valueOf(s.requireStrictString("unit"))
+            val standardBar = Setup.olympic("", "", unit).barWeight
+            val bar = s.strictDouble("bar")
+                ?.takeIf { it > 0.0 && it <= MAX_WEIGHT }
+                ?.let(::normalizeZero)
+                ?: standardBar
+            val clip = s.strictDouble("clip")?.takeIf { it >= 0.0 }?.let(::normalizeZero) ?: 0.0
+            val bars = s.opt("customBars") as? JSONArray
+            val plateArray = s.opt("plates") as? JSONArray
             Setup(
-                id = s.getString("id"),
-                name = s.getString("name"),
-                unit = WeightUnit.valueOf(s.getString("unit")),
-                barWeight = s.getDouble("bar"),
-                plates = s.getJSONArray("plates").objects { plate ->
-                    Plate(plate.getDouble("w"), plate.getInt("pairs").coerceIn(0, MAX_PAIRS))
-                }.filter { it.weight.isFinite() && it.weight > 0 },
-                clipWeight = s.getDouble("clip"),
-                customBars = List(bars.length()) { bars.getDouble(it) },
+                id = s.requireStrictString("id"),
+                name = s.requireStrictString("name"),
+                unit = unit,
+                barWeight = bar,
+                plates = plateArray?.let { list ->
+                    (0 until list.length()).mapNotNull { index ->
+                        val plate = list.optJSONObject(index) ?: return@mapNotNull null
+                        val weight = plate.strictDouble("w")
+                            ?.takeIf { it > 0.0 && it <= MAX_WEIGHT }
+                            ?.let(::normalizeZero)
+                            ?: return@mapNotNull null
+                        val pairs = plate.strictInt("pairs")?.coerceIn(0, MAX_PAIRS)
+                            ?: return@mapNotNull null
+                        Plate(weight, pairs)
+                    }
+                }.orEmpty(),
+                clipWeight = clip,
+                customBars = bars?.let { list ->
+                    (0 until list.length()).mapNotNull { index ->
+                        val value = (list.opt(index) as? Number)?.toDouble() ?: return@mapNotNull null
+                        value.takeIf { it.isFinite() && it > 0.0 && it <= MAX_WEIGHT }?.let(::normalizeZero)
+                    }
+                }.orEmpty(),
             )
         }
         require(WeightUnit.entries.all { unit -> setups.any { it.unit == unit } }) { "Eksik birim" }
         return Gym(
             setups = setups,
-            unit = WeightUnit.valueOf(json.getString("unit")),
-            selected = unitMap(json.getJSONObject("selected"), JSONObject::getString),
+            unit = WeightUnit.valueOf(json.requireStrictString("unit")),
+            selected = unitMap(json.requireObject("selected")) { o, key -> o.requireStrictString(key) },
         )
     }
 
     private fun encodeHistory(history: History) = JSONObject().also { json ->
         history.records.forEach { (lift, records) ->
+            if (records.isEmpty()) return@forEach
             json.put(lift.name, array(records) {
                 JSONObject()
                     .put("id", it.id)
@@ -182,14 +229,20 @@ object AppDataCodec {
             val records = (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 runCatching {
+                    val id = item.strictLong("id") ?: throw IllegalArgumentException("id")
+                    val date = if (item.has("date")) {
+                        item.strictLong("date") ?: throw IllegalArgumentException("date")
+                    } else {
+                        id
+                    }
                     LiftRecord(
-                        id = item.getLong("id"),
-                        weight = item.getDouble("w"),
-                        reps = item.getInt("reps"),
-                        rpe = item.getDouble("rpe"),
-                        unit = WeightUnit.valueOf(item.getString("unit")),
-                        oneRepMax = item.getDouble("e1rm"),
-                        date = item.optLong("date", item.getLong("id")),
+                        id = id,
+                        weight = item.strictDouble("w") ?: throw IllegalArgumentException("w"),
+                        reps = item.strictInt("reps") ?: throw IllegalArgumentException("reps"),
+                        rpe = item.strictDouble("rpe") ?: throw IllegalArgumentException("rpe"),
+                        unit = WeightUnit.valueOf(item.requireStrictString("unit")),
+                        oneRepMax = item.strictDouble("e1rm") ?: throw IllegalArgumentException("e1rm"),
+                        date = date,
                     )
                 }.getOrNull()?.takeIf(::isValidRecord)
             }.sortedWith(compareByDescending<LiftRecord> { it.date }.thenByDescending { it.id })
@@ -211,7 +264,46 @@ object AppDataCodec {
 
     private fun <T> unitMap(json: JSONObject, read: (JSONObject, String) -> T): Map<WeightUnit, T> =
         WeightUnit.entries.filter { json.has(it.name) }.associateWith { read(json, it.name) }
+
+    private fun normalizeZero(value: Double): Double = if (value == 0.0) 0.0 else value
 }
 
 internal fun <T> JSONArray.objects(transform: (JSONObject) -> T): List<T> =
     List(length()) { transform(getJSONObject(it)) }
+
+/** JSON null / eksik / sayı / boolean değerlerini string'e çevirmeden yalnız gerçek string'i döndürür. */
+internal fun JSONObject.optStringOrNull(key: String): String? = opt(key) as? String
+
+private fun JSONObject.requireObject(key: String): JSONObject =
+    opt(key) as? JSONObject ?: throw IllegalArgumentException("$key: nesne değil")
+
+private fun JSONObject.requireArray(key: String): JSONArray =
+    opt(key) as? JSONArray ?: throw IllegalArgumentException("$key: dizi değil")
+
+private fun JSONObject.requireStrictString(key: String): String =
+    optStringOrNull(key) ?: throw IllegalArgumentException("$key: string değil")
+
+private fun JSONObject.strictBoolean(key: String): Boolean? = opt(key) as? Boolean
+
+private fun JSONObject.strictDouble(key: String): Double? =
+    (opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() }
+
+private fun JSONObject.strictLong(key: String): Long? = (opt(key) as? Number)?.strictLongOrNull()
+
+private fun JSONObject.strictInt(key: String): Int? =
+    strictLong(key)?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
+
+private fun Number.strictLongOrNull(): Long? = when (this) {
+    is Int, is Long, is Short, is Byte -> toLong()
+    is BigInteger, is BigDecimal -> runCatching { toString().toLong() }.getOrNull()
+    else -> {
+        val value = toDouble()
+        if (!value.isFinite() || value != Math.rint(value) ||
+            value < -9223372036854775808.0 || value >= 9223372036854775808.0
+        ) {
+            null
+        } else {
+            value.toLong()
+        }
+    }
+}

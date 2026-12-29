@@ -38,4 +38,13 @@ class HistoryTest {
         assertEquals(listOf(3L, 1L), removed.of(Lift.OHP).map { it.id })
         assertEquals(history, removed.add(Lift.OHP, record(2)))
     }
+
+    @Test
+    fun `bos hareket anahtari birakilmaz`() {
+        val removed = History().add(Lift.SQUAT, record(1)).remove(Lift.SQUAT, 1)
+        assertTrue(removed.records.isEmpty())
+
+        val moved = History().add(Lift.SQUAT, record(1)).add(Lift.BENCH, record(1).copy(weight = 80.0))
+        assertEquals(setOf(Lift.BENCH), moved.records.keys)
+    }
 }

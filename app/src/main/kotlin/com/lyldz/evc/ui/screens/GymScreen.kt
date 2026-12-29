@@ -46,8 +46,9 @@ fun GymScreen(
     val unitLabel = setup.unit.label
     var dialog by rememberSaveable { mutableStateOf(GymDialog.NONE) }
     fun updateGym(change: Gym.() -> Gym) = update {
-        val next = gym.change()
-        copy(gym = next, reverse = if (next.unit != unit) false else reverse)
+        val previousUnit = unit
+        val next = this.gym.change()
+        copy(gym = next, reverse = if (next.unit != previousUnit) false else reverse)
     }
     fun updateSetup(change: Setup.() -> Setup) = updateGym { update(active.change()) }
 

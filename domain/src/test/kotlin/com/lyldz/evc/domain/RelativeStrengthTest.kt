@@ -19,6 +19,14 @@ class RelativeStrengthTest {
     }
 
     @Test
+    fun `asiri uc yillarda int tasmasi olmadan null doner`() {
+        assertNull(ageFromBirthYear(2147483600, -2147483600))
+        assertNull(ageFromBirthYear(2147483638, Int.MIN_VALUE))
+        assertNull(ageFromBirthYear(Int.MIN_VALUE, Int.MAX_VALUE))
+        assertNull(ageFromBirthYear(Int.MAX_VALUE, -2147483639)) // Int wrap 10 sanilirdi
+    }
+
+    @Test
     fun `yas katsayisi aralik sinirlarinda ve ara yaslarda dogru`() {
         assertNull(relativeStrengthAgeFactor(9, Gender.MALE))
         assertEquals(0.50, relativeStrengthAgeFactor(10, Gender.MALE)!!, exact)

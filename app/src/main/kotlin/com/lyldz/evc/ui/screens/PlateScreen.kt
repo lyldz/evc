@@ -305,7 +305,7 @@ private fun EquipmentPage(
 
 @Composable
 private fun WarmupPage(data: AppData) {
-    val view = remember(data) { plateView(data) }
+    val view = remember(data) { plateView(data, forceWarmups = data.reverse) }
     val unit = data.unit.label
     PageColumn {
         SectionCard {

@@ -30,7 +30,7 @@ enum class StrengthLift(val title: String) {
 
 /** Doğum yılından yaş; makul aralık dışındaysa null. */
 fun ageFromBirthYear(birthYear: Int, currentYear: Int): Int? =
-    (currentYear - birthYear).takeIf { it in MIN_AGE..MAX_AGE }
+    (currentYear.toLong() - birthYear.toLong()).takeIf { it in MIN_AGE..MAX_AGE }?.toInt()
 
 private data class AgePoint(val age: Int, val factor: Double)
 

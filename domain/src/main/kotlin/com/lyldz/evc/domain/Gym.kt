@@ -71,7 +71,11 @@ data class Setup(
 
     /** [weight] iki klipsin toplamıdır. */
     fun withClip(weight: Double): Setup =
-        if (weight.isFinite() && weight >= 0) copy(clipWeight = weight) else this
+        if (weight.isFinite() && weight >= 0) {
+            copy(clipWeight = if (weight == 0.0) 0.0 else weight)
+        } else {
+            this
+        }
 
     fun load(target: Double, step: Double? = null): PlateLoad =
         calculateLoad(target, barWeight, clipWeight, plates, step)

@@ -5,11 +5,13 @@ import com.lyldz.evc.domain.Formula
 import com.lyldz.evc.domain.Lift
 import com.lyldz.evc.domain.PlateCount
 import com.lyldz.evc.domain.WeightUnit
+import com.lyldz.evc.domain.parseWeight
 import com.lyldz.evc.ui.components.plateIndexAt
 import com.lyldz.evc.ui.components.plateSlots
 import com.lyldz.evc.ui.components.weightWheel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,6 +83,43 @@ class AppActionsTest {
         val sent = data.copy(reverse = true).sendToPlate(107.5)
         assertEquals("107,5", sent.plateTarget)
         assertFalse(sent.reverse)
+    }
+
+    @Test
+    fun `max ustu ve gecersiz agirliklar hedefe guvenle aktarilmaz`() {
+        val before = data.copy(plateTargets = mapOf(WeightUnit.KG to "100"))
+        assertEquals(before, before.sendToPlate(2500.0))
+        assertEquals(before, before.sendToPlate(Double.NaN))
+        assertEquals(before, before.sendToPlate(Double.POSITIVE_INFINITY))
+        assertEquals(before, before.sendToPlate(-5.0))
+
+        val atMax = data.sendToPlate(2000.0)
+        assertEquals("2000", atMax.plateTarget)
+        assertFalse(plateView(atMax).belowBar)
+    }
+
+    @Test
+    fun `tersine toplam max ustundeyse hedefe yazilmaz ve tersine mod korunur`() {
+        val heavy = data.copy(
+            plateTargets = mapOf(WeightUnit.KG to "0"),
+            gym = data.gym.update(data.gym.active.addPlate(990.001)),
+        )
+        val reverse = heavy.enterReverse().addReversePlate(990.001)
+        assertEquals(2000.002, plateView(reverse).total, 1e-9)
+
+        val target = reverse.useReverseAsTarget()
+        assertEquals(reverse, target)
+        assertEquals("0", target.plateTarget)
+        assertNotNull(parseWeight(target.plateTarget))
+        assertTrue(target.reverse)
+        assertFalse(plateView(target).belowBar)
+    }
+
+    @Test
+    fun `cozulemeyen hedef sessizce sifir sayilmaz`() {
+        val invalid = data.copy(plateTargets = mapOf(WeightUnit.KG to "2001"))
+        assertTrue(plateView(invalid).belowBar)
+        assertNull(parseWeight("2001"))
     }
 
     @Test

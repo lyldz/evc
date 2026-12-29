@@ -111,6 +111,7 @@ class GymTest {
     fun `klips agirligi kurulumun parcasidir ve negatif olamaz`() {
         assertEquals(5.0, kg.withClip(5.0).clipWeight, 0.0)
         assertEquals(kg, kg.withClip(-1.0))
+        assertEquals(0L, kg.withClip(-0.0).clipWeight.toRawBits())
     }
 
     @Test
